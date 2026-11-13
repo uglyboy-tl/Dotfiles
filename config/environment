@@ -15,6 +15,16 @@ esac
 export EDITOR=/usr/bin/vim
 export VISUAL=/usr/bin/vim
 
+# [android]
+export ANDROID_HOME="$XDG_DATA_HOME"/android-sdk
+export ANDROID_SDK_ROOT="$ANDROID_HOME"
+# adb 33+ 用它定位 adbkey / avd（默认 ~/.android，已搬到 XDG）
+export ANDROID_USER_HOME="$XDG_DATA_HOME"/android/.android
+# 必须是密钥文件路径（冒号分隔可多个），不能是目录
+export ADB_VENDOR_KEYS="$XDG_DATA_HOME"/android/.android/adbkey
+# tools/recovery.py：恢复记录默认写 $HOME/.cleanyourtv，改到 XDG_STATE_HOME
+export CLEANYOURTV_RECOVERY_DIR="$XDG_STATE_HOME"/cleanyourtv
+
 # [ansible]
 export ANSIBLE_HOME="$XDG_DATA_HOME"/ansible
 
@@ -30,6 +40,9 @@ export DOTNET_CLI_HOME="$XDG_DATA_HOME"/dotnet
 
 # [gnupg]
 export GNUPGHOME="$XDG_DATA_HOME"/gnupg
+
+# [gradle]
+export GRADLE_USER_HOME="$XDG_DATA_HOME"/gradle
 
 # [mc]
 export MC_CONFIG_DIR="$XDG_CONFIG_HOME"/mc
