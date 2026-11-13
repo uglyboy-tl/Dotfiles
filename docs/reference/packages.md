@@ -42,7 +42,7 @@ apt 默认 `RecommendsImportant=true`、`SuggestsImportant=true`：**Recommends 
 
 ## C. 叶子包（无消费者，已降 auto）
 
-2026-06-15 一批为 Electron / Chromium 无头依赖装的包，现在已无调用者（dotfiles 无 `Xvfb` 引用，`~/.cache/ms-playwright` 为空）：
+2026-06-15 一批为 Electron / Chromium 无头依赖装的包，现在已无调用者（dotfiles 里无 `Xvfb` 引用、无任何脚本用到它们）：
 
 `xvfb`、`xfonts-scalable`、`fonts-unifont`、`fonts-ipafont-gothic`、`fonts-tlwg-loma-otf`、`firmware-linux-free`
 
