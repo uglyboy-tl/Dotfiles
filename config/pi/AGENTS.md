@@ -53,6 +53,15 @@
 ### 语言运行时
 - 本机没有真正的 Node.js：`npm` / `npx` / `pnpm` / `yarn` 都不存在，`node` 只是转发到 bun 的 shim（`scripts/node`）。Node 生态命令一律用 bun：`bunx` 替代 `npx`，含其他文件里写死的 npx 用法。
 
+### 浏览器自动化（playwright）
+- playwright 由 uv 装：`uv tool install playwright`，命令 `~/.local/bin/playwright`；技能文档里的 `playwright-cli <命令>` 一律写成 `playwright cli <命令>`，其中的 npm / npx 安装段跳过。
+- 用系统已安装的浏览器，不执行 `playwright install` 下载浏览器；agent 新开无头实例是默认做法。
+- 先探测装了哪个：`which -a chrome chromium google-chrome msedge microsoft-edge brave-browser firefox`。`--browser` 只认 `chrome` / `firefox` / `webkit` / `msedge`：系统 chromium 用 `chrome`，系统 firefox 不支持。
+- 不需要登录态：`playwright cli open --browser=<名字>`，不碰用户 profile。
+- 需要用户登录态、浏览器没在跑：`--profile=` 指向它的用户数据目录（名字用 `ls $XDG_CONFIG_HOME` 确认），跑前 `pgrep -a <进程名>` 确认没启动，否则被 singleton 锁挡住。
+- 需要用户登录态、浏览器在跑：先跟用户说一句，由他选重开带 `--remote-debugging-port=9222` 的实例后 `attach --cdp=http://localhost:9222`，还是直接用正在跑的那个；拿不到登录态就退回无头新实例并在回话里说明。
+- `which` 一个都没有（如 nas）：不用 playwright，直接说明不支持。
+
 ### 检索与抓取（pi-web-access 扩展，配置在 `~/.config/pi/web-search.json`）
 - 本机限制：PDF 抓不回来（`unpdf` 的 pdf.js 在 pi 运行时解析失败，且未配 datalab / gemini key），视频分析与 YouTube 转录也关着（`youtube.enable` / `video.enable` 为 false）。遇到 PDF 直接说明不支持，不要试；要字幕或视频元数据用 `dig` 技能。
 - `fetch_content` 的 `mode: "answer"` 可用（未配 answer provider 时回退到当前模型），但它会把页面正文交给模型作答，只在「只要答案、不要原文」时用。
