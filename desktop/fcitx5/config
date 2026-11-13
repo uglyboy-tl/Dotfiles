@@ -52,8 +52,8 @@ ModifierOnlyKeyTimeout=250
 ActiveByDefault=False
 # 重新聚焦时重置状态
 resetStateWhenFocusIn=No
-# 共享输入状态
-ShareInputState=Program
+# 共享输入状态（No=每个窗口独立，Program=同一程序内共享，All=全局共享）
+ShareInputState=No
 # 在程序中显示预编辑文本
 PreeditEnabledByDefault=True
 # 切换输入法时显示输入法信息
