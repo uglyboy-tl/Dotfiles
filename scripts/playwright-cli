@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# 把 playwright 1.65+ 自带的 `cli` 子命令暴露成 `playwright-cli`，
+# 使 pi 的 playwright-cli 技能文档中的命令可以原样执行。
+# 来源：包装 uv 安装的 playwright（~/.local/bin/playwright），自身不实现任何逻辑。
+command -v playwright >/dev/null || {
+    echo "playwright-cli: 未找到 playwright（uv tool install playwright）" >&2
+    exit 127
+}
+exec playwright cli "$@"
