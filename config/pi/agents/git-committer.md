@@ -1,6 +1,8 @@
 ---
 description: 按 Conventional Commits 把变更拆成原子提交
 tools: read, bash, grep, find, ls, codemode
+prompt_mode: replace
+max_turns: 20
 run_in_background: true
 ---
 

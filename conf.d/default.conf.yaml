@@ -78,10 +78,6 @@
     ## yazi 文件管理器
     $XDG_CONFIG_HOME/yazi: config/yazi
 
-    ## herdr
-    $XDG_CONFIG_HOME/herdr/config.toml: config/herdr/config.toml
-    $XDG_CONFIG_HOME/systemd/user/herdr-server.service: config/herdr/herdr-server.service # 常驻 server（default session，需 systemctl --user enable --now）
-
     ## Pi
     $XDG_CONFIG_HOME/pi/extensions: config/pi/extensions # 自定义扩展
     $XDG_CONFIG_HOME/pi/agents: config/pi/agents # 专用 subagent
@@ -91,6 +87,7 @@
     $XDG_CONFIG_HOME/pi/AGENTS.md: config/pi/AGENTS.md # 全局指令
     $XDG_CONFIG_HOME/pi/settings.json: config/pi/settings.json # Pi 主配置(含 powerline 等插件配置,运行时会自动写入)
     $XDG_CONFIG_HOME/pi/mcp.json: config/pi/mcp.json # MCP 服务(密钥由 mcp.json 内的 !cat ~/.config/local/ 下的 .key 文件读取)
+    $XDG_CONFIG_HOME/pi/subagents.json: config/pi/subagents.json # subagent 运行时(中断策略、子 agent 排除的扩展)
 
     # 开发环境配置
     ## Python 包管理配置

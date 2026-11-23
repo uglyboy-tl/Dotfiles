@@ -1,6 +1,6 @@
 {
   "$schema": "https://pi.dev/schemas/settings.schema.json",
-  "lastChangelogVersion": "1.5.2",
+  "lastChangelogVersion": "1.6.0",
   "npmCommand": [
     "bun"
   ],
@@ -26,9 +26,7 @@
     "-builtin:tool-search"
   ],
   "defaultTools": [
-    "+codemode",
-    "+grep",
-    "+find"
+    "+codemode"
   ],
   "fullscreenScrollbar": "hidden",
   "theme": "flat",

@@ -1,0 +1,4 @@
+{
+  "abortAllOnInterrupt": false,
+  "excludedExtensionPackages": ["npm:pi-open-tui", "npm:pi-wakatime"]
+}

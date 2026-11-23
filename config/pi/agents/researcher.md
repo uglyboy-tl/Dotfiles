@@ -1,6 +1,8 @@
 ---
 description: 深度研究:多轮检索 + 交叉验证,交付带引用来源、区分独立来源与转载、标注不确定性的报告
 tools: read, bash, grep, find, web_search, fetch_content, source_check, get_search_content, codemode, mcp__context7__*
+prompt_mode: replace
+max_turns: 40
 run_in_background: true
 ---
 
