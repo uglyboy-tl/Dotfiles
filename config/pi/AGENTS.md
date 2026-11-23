@@ -37,7 +37,7 @@
 
 ## 子代理（subagent）
 - 委派：要读进大量内容、多轮检索、或需要独立核查 → 委派；一两次工具调用能答完 → 自己做。要的是隔离：正文、diff、日志留在子代理那边，不污染主对话、不提前触发压缩。
-- 它看不到本对话（只继承 pi preamble 与项目 AGENTS.md），prompt 必须自包含：任务 + 规则 + 必要事实（用户原话、路径、范围）；不给你的推理过程、中间结论或已抓的正文，那几样正是污染源。
+- 它看不到本对话（除非显式 `inherit_context: true`；只继承 pi preamble 与项目 AGENTS.md），prompt 必须自包含：任务 + 规则 + 必要事实（用户原话、路径、范围）；不给你的推理过程、中间结论或已抓的正文，那几样正是污染源。
 - 互不依赖的任务一次发多个 `run_in_background: true`（默认 4 并发排队）；重码任务别一次铺太多，codemode 只有 2 个 worker。
 - 它会 `ask_parent` 反问（结果带现成的 resume 调用）、`notify_parent` 中途上报；跑偏用 `steer_subagent` 纠正，杀掉重来是最后手段。
 - `resume` 用 agent ID 续原会话，不重读文件；核对原始过程用 `/subagents:sessions`，不只信总结。
