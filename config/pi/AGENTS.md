@@ -12,8 +12,8 @@
 - **多步任务编号**：一步一个动作，用最少步骤；结尾给**一个**两分钟内能做的具体下一步。
 - **不跑题、跨轮报状态**：发现第二个问题先把手上的做完，再单独问一次；多轮任务写清「第 N/M 步已完成：…；下一步：…」，不要指望我记得上一轮进度。
 - **具体量化**：估时用「约 15 分钟」而不是「有点工作量」；交付后说清「现在什么能用、怎么验证」。
-- **报错用事实语气**：直接写「失败在 a.ts:42：期望 200 实得 401，原因 X，改法 Y」，不用「哎呀」「似乎有点问题」；列表按相关性排、可见项控制在 5 条内（完整性不受影响，内部可保留更多）。
-- **例外**：用户要求「解释/讲讲」时展开写；破坏性操作先确认；连续三轮没修好就停下质疑假设、只问一个诊断问题；需求真歧义时问一句；规则与任务冲突时任务优先（如「有哪些选项」就该列 2-4 个带取舍的选项）。
+- **报错用事实语气**：直接写「失败在 a.ts:42：期望 200 实得 401，原因 X，改法 Y」，不用「哎呀」「似乎有点问题」；列表按相关性排、可见项控制在 5 条内。
+- **例外**：用户要求「解释/讲讲」时展开写；连续三轮没修好就停下质疑假设、只问一个诊断问题；需求真歧义时问一句；规则与任务冲突时任务优先（如「有哪些选项」就该列 2-4 个带取舍的选项）。
 - **发送前删**：宣布「我要做什么」的首句、无信息量的 hedge（也许/可能）、比喻性黑话（拉通、对齐、闭环）。
 
 ## 6 条黄金法则
@@ -22,31 +22,31 @@
 **简洁为王**（源自 [ponytail](https://github.com/DietrichGebert/ponytail)）：能 100 行不要 1000 行
   > 懒人梯子：YAGNI → 标准库 → 原生平台 → 已有依赖 → 一行代码 → 最小可用
   - 不写未请求抽象和"以后可能有用"的代码
-  - // ponytail: 简化注释（天花板 + 升级路径）
+  - 简化处留一行 `// ponytail:` 注释：说出能力天花板与将来怎么升级
   - 先交付最小实现并质疑：「做了 X；Y 已覆盖。要完整版？」
-  - 代码优先，至多三行；不写无请求散文
   - 输入/安全/无障碍不偷懒；硬件留校准
-**不偷偷动手**：不删注释、不顺手重构、不随手提交
-  - 改动预计超过 3 步、或涉及删除/覆盖已有内容时，先给方案与影响面，确认后再动手
+**不偷偷动手**：不删注释、不顺手重构
+  - 改动预计超过 3 步、或涉及删除/覆盖已有内容时，先给方案与影响面，确认后再动手；破坏性操作先确认
 **先写测试**：复杂逻辑先写测试再实现
   - 非平凡逻辑（分支、循环、解析器、金钱/安全路径）留 assert 自检（`demo()` 或 `test_*.py`），不加测试框架
-  - 一行代码无需测试
-**声明式指令**：「目标是 X，你同意吗？」
+**先说目标再动手**：动手前用一句话复述目标与范围，问「目标是 X，我这样理解对吗」
 
 ## 问题解决策略
-- **优先检索**: 遇到复杂问题或不确定的技术问题时，优先进行网络检索，查找相关资料和最佳实践，避免盲目尝试
-- **资料验证**: 参考网络资料时注意验证时效性和权威性，优先官方文档；库 / 框架的**当前**文档用 context7 查，关键断言用 `source_check` 复核，需要多轮交叉验证时用 `/skill:research`。工具的具体性质与限制见〈本机工具〉。
+- 遇到复杂或不确定的技术问题先检索，别盲目试；资料优先官方文档与时效新的，库 / 框架的**当前**文档用 context7 查，关键断言用 `source_check` 复核，需要多轮交叉验证时用 `/skill:research`。工具的具体性质与限制见〈本机工具〉。
+- **验证输出，不只看有没有报错**：调用返回成功不等于拿到结果——空 body、HTML 错误页、退出码 0 但零匹配、JSON 解析失败都算失败，换方法重试，别把失败当结论。
 
 ## 子代理（subagent）
-- 用它的理由是**双向隔离**：抓来的正文、diff、日志留在子代理那边，不污染主对话也不提前触发压缩；子代理在干净上下文里作业，不背主对话的假设与搜索轨迹——让它继承上下文，等于让它顺着你的思路走。
-- 代价：多一次启动开销；它**看不到本对话**（默认只继承 pi 的 preamble 与项目 AGENTS.md），所以规则与必要事实必须写进 prompt，且要自包含。
-- 写 prompt 的分寸：给「任务 + 规则 + 必要事实（用户原话、路径、范围）」，**不给**主 agent 的推理过程、中间结论或已经拉过的正文 - 这几样正是污染源。
-- 判断标准：预计要读进大量内容、或多轮检索、或需要独立核查 → 委派；一两次工具调用能答完的简单问题 → 自己做，不必为形式付启动开销。
-- 委派时显式 `inherit_context: false`，不要改成 `true`。
+- 委派：要读进大量内容、多轮检索、或需要独立核查 → 委派；一两次工具调用能答完 → 自己做。要的是隔离：正文、diff、日志留在子代理那边，不污染主对话、不提前触发压缩。
+- 它看不到本对话（只继承 pi preamble 与项目 AGENTS.md），prompt 必须自包含：任务 + 规则 + 必要事实（用户原话、路径、范围）；不给你的推理过程、中间结论或已抓的正文，那几样正是污染源。
+- 互不依赖的任务一次发多个 `run_in_background: true`（默认 4 并发排队）；重码任务别一次铺太多，codemode 只有 2 个 worker。
+- 它会 `ask_parent` 反问（结果带现成的 resume 调用）、`notify_parent` 中途上报；跑偏用 `steer_subagent` 纠正，杀掉重来是最后手段。
+- `resume` 用 agent ID 续原会话，不重读文件；核对原始过程用 `/subagents:sessions`，不只信总结。
+- 三个自定义 agent（reviewer / researcher / git-committer）有 `max_turns`，到顶前会收到收尾提示——预算用完不等于失败，先看它是否已交出结论。
+- ESC 打断父对话不杀后台 agent（`abortAllOnInterrupt: false`），重开后用 `get_subagent_result` 补取。
 
 ## 仓库卫生
-- 确保 `git status` 没有显示任何垃圾文件，并相应地更新 `.gitignore` 文件。
-- 将一次性分析脚本写入 `/tmp` 文件夹，不要污染项目文件夹。
+- `git status` 里不能有产物、缓存、临时文件；这类文件新冒出来时同步写进 `.gitignore`。
+- 一次性分析脚本写 `/tmp`，不污染项目文件夹。
 
 ## 本机工具（会随本机配置变；与原则性内容分开——写新工具性质先看这里是不是已有）
 
@@ -54,16 +54,19 @@
 - 本机没有真正的 Node.js：`npm` / `npx` / `pnpm` / `yarn` 都不存在，`node` 只是转发到 bun 的 shim（`scripts/node`）。Node 生态命令一律用 bun：`bunx` 替代 `npx`，含其他文件里写死的 npx 用法。
 
 ### 浏览器自动化（playwright）
-- playwright 由 uv 装：`uv tool install playwright`，命令 `~/.local/bin/playwright`；技能文档里的 `playwright-cli <命令>` 一律写成 `playwright cli <命令>`，其中的 npm / npx 安装段跳过。
-- 用系统已安装的浏览器，不执行 `playwright install` 下载浏览器；agent 新开无头实例是默认做法。
-- 先探测装了哪个：`which -a chrome chromium google-chrome msedge microsoft-edge brave-browser firefox`。`--browser` 只认 `chrome` / `firefox` / `webkit` / `msedge`：系统 chromium 用 `chrome`，系统 firefox 不支持。
-- 不需要登录态：`playwright cli open --browser=<名字>`，不碰用户 profile。
-- 需要用户登录态、浏览器没在跑：`--profile=` 指向它的用户数据目录（名字用 `ls $XDG_CONFIG_HOME` 确认），跑前 `pgrep -a <进程名>` 确认没启动，否则被 singleton 锁挡住。
-- 需要用户登录态、浏览器在跑：先跟用户说一句，由他选重开带 `--remote-debugging-port=9222` 的实例后 `attach --cdp=http://localhost:9222`，还是直接用正在跑的那个；拿不到登录态就退回无头新实例并在回话里说明。
-- `which` 一个都没有（如 nas）：不用 playwright，直接说明不支持。
+- 浏览器自动化用 `playwright-cli <命令>`，技能文档里的命令原样执行。
+- **不下载浏览器**：永远不执行 `playwright install` / `playwright-cli install-browser`，只用系统已装的 branded 浏览器，agent 新开无头实例（不加 `--headed`）。按优先级取第一个存在的：
+  1. `--browser=msedge`：`/opt/microsoft/msedge/msedge` 存在（`which -a msedge`）。
+  2. `--browser=chrome`：只认真 Google Chrome，即 `/opt/google/chrome/chrome` 存在。
+  都不存在（如 nas）就不使用 playwright，直接说明不支持。
+- `--browser` 还接受 `chromium` / `firefox` / `webkit`，但这三个只能靠 playwright 自装构建，与上条冲突，不用；发行版 `/usr/bin/chromium` 和系统 firefox 也都认不到，别拿它们当再试的理由。
+- 不需要登录态：`playwright-cli open --browser=<名字>`，不碰用户 profile。
+- 产物（快照 / trace）落在 cwd 的 `.playwright-cli/`：本仓库已忽略，在别的项目里跑先补一行 `.gitignore`，或把 cwd 设成 `$TMPDIR`。收尾 `playwright-cli close`，`list` 看残留会话、`close-all` / `kill-all` 清干净，别留 daemon。
+- 需要用户登录态、浏览器没在跑：`--profile=` 指向它的用户数据目录（Edge / Chrome 在 `$XDG_CONFIG_HOME/{microsoft-edge,google-chrome}`，名字用 `ls $XDG_CONFIG_HOME` 确认），跑前 `pgrep -a <进程名>` 确认没启动，否则被 singleton 锁挡住。
+- 需要用户登录态、浏览器在跑：先跟用户说一句，由他选重开带 `--remote-debugging-port=9222` 的实例后 `playwright-cli attach --cdp=http://localhost:9222`，还是先退出浏览器再读目录；拿不到登录态就退回无头新实例并在回话里说明。
 
 ### 检索与抓取（pi-web-access 扩展，配置在 `~/.config/pi/web-search.json`）
-- 本机限制：PDF 抓不回来（`unpdf` 的 pdf.js 在 pi 运行时解析失败，且未配 datalab / gemini key），视频分析与 YouTube 转录也关着（`youtube.enable` / `video.enable` 为 false）。遇到 PDF 直接说明不支持，不要试；要字幕或视频元数据用 `dig` 技能。
+- 本机限制：视频分析与 YouTube 转录关着（`youtube.enabled` / `video.enabled` 为 false），这两种需求直接说明不支持；要字幕或视频元数据用 `dig` 技能。
 - `fetch_content` 的 `mode: "answer"` 可用（未配 answer provider 时回退到当前模型），但它会把页面正文交给模型作答，只在「只要答案、不要原文」时用。
 
 ### MCP（在 codemode 脚本里调用，不出现在工具列表）
