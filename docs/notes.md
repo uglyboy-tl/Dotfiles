@@ -184,7 +184,7 @@ rofi 是「模糊筛选任意列表」的前端：应用启动、窗口切换、
 | `tmux/` | tmux 与它的插件 |
 | `cli/` | 命令行/TUI 工具 |
 | `mail/` | 邮件、日历、联系人 |
-| `dev/` | 开发工具链：git、dotbot、binup、herdr、pi、wakatime |
+| `dev/` | 开发工具链：git、dotbot、binup、pi、wakatime |
 | 顶层 | 各自的索引页 `Debian.md`、`Dotfiles.md` |
 
 主体笔记（`vim.md`、`zsh.md`、`tmux.md`）放在对应子目录内，与它的插件笔记并列。

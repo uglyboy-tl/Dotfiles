@@ -9,7 +9,7 @@
 | 层次 | 应用类型 | 颜色来源 | 是否需要模板 |
 |------|----------|----------|--------------|
 | 源头 | 终端模拟器（Alacritty/Ghostty/URxvt） | 定义 16 色映射 | 需要 |
-| 跟随 | CLI/TUI 工具（bat/zsh/neomutt/fastfetch/herdr/pi 等） | 继承终端 16 色 | 不需要 |
+| 跟随 | CLI/TUI 工具（bat/zsh/neomutt/fastfetch/pi 等） | 继承终端 16 色 | 不需要 |
 | 独立 | GUI 应用（Polybar/Rofi/Dunst/Zathura） | 独立颜色系统 | 需要 |
 | 独立 | TUI 但不读终端调色板（btop） | 自带主题文件，颜色只能由模板写 hex | 需要 |
 

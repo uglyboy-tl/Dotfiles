@@ -42,7 +42,7 @@
 | Shell | zsh + Starship | zsh + Zinit + Powerlevel10k（Starship 已链接未启用） | 两边收敛到 zsh；提示符引擎不同而已 |
 | 共同工具 | fzf、zoxide、ripgrep、bat 类似物 | fzf、zoxide、ripgrep、bat | 完全重合，说明是这类配置的事实标准 |
 | 增强 | lazygit、lazydocker、`compress`/`fip` 等 shell 函数 | Atuin（历史）、binup（自研二进制管理）、xget 镜像 | 我们重「国内网络环境」（镜像加速），Omarchy 重 TUI 封装 |
-| 会话复用 | tmux；**v4 起同装 Herdr**（键位与 tmux 对齐，`hdl`/`hds` 布局助手） | TMUX + TPM + nord-tmux，另有 **Herdr**（systemd 常驻 server，agent 会话宿主） | 少数两边选了同一工具的点；我们的 Herdr 用法更激进（常驻 + agent 侧栏） |
+| 会话复用 | tmux | TMUX + TPM + nord-tmux | 单一会话复用器，不叠附加常驻服务 |
 | 编辑器 | Neovim 默认（主题随主题生成）；VSCode/Cursor/Zed/Helix 可选装 | Vim + vim-plug；VS Code 仅窗口规则，主题接入暂缓 | 见 theming.md「评估过但不接入」：我们倾向不装编辑器扩展 |
 
 ### 应用与系统

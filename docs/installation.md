@@ -71,13 +71,10 @@ cd ~/.local/share/dotfiles
 ```bash
 systemctl --user daemon-reload
 systemctl --user enable --now idle-screensaver-dbus.service   # 屏保抑制（org.freedesktop.ScreenSaver）
-systemctl --user enable --now herdr-server.service            # Herdr 常驻 server（default session）
 systemctl --user enable --now jellyfin-mpv-shim.service       # Jellyfin 投屏接收（mpv 播放）
 ```
 
 > 其他 unit 同理，按需启用。未启用的后果只是对应功能缺失，不影响其余配置。务必用 `enable`——只把 unit 文件链进 `systemd/user/`（dotbot 做的）并不会自启。
-
-> Herdr 若已在跑（旧配置由 `bspwmrc` 起的手工进程），先 `herdr server stop` 再启用：否则 `herdr server` 会立刻退出，unit 进入 failed（`systemctl --user reset-failed herdr-server.service` 后可重试）。
 
 ## 平台差异
 
