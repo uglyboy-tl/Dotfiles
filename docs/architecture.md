@@ -47,6 +47,8 @@ $XDG_CONFIG_HOME/git/config: config/git/config
 
 第三处的源文件是 `config/environment.d/xdg.conf`，它是 systemd 语法的**子集**，缺少 `GNUPGHOME`、`DOCKER_CONFIG`、`NPM_*` 等变量。因此某些 systemd 服务读不到这些变量，排查环境变量问题时先区分是哪个加载点。
 
+`XDG_CURRENT_DESKTOP=GNOME:bspwm` 是**有意固定的值**，不是从会话继承：Chromium / Electron 系（Obsidian、Edge、VSCode）靠它选密钥存储后端，识别不出桌面环境就降级成 basic（明文），现象是「系统中没有密钥存储」。所以 `config/environment` 里直接 `export` 覆写，不做 `:=` 保护，`config/environment.d/xdg.conf` 同步一份。
+
 作用是把各软件的配置/数据/缓存从默认位置重定向进 XDG 目录，例如 `GNUPGHOME=$XDG_DATA_HOME/gnupg`、`NPM_CONFIG_CACHE=$XDG_CACHE_HOME/npm`。
 
 ## 脚本分层
