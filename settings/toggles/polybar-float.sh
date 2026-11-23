@@ -12,14 +12,16 @@ PROP=_POLYBAR_FLOAT
 # picom 刚启动时还在导入窗口，此刻收到 SIGUSR1 会 reinit 并在 wm_free 里断言失败自杀
 # （登录时与 polybar 重建撞车，日志见 ~/.xsession-errors 的 wm_is_consistent）。
 # 等它稳定 2 秒再发信号，最多等 5 秒。
+# 返回值：0 已就绪，1 picom 不在或等满 5 秒仍未就绪（调用方忽略，照发信号）。
 wait_picom_ready() {
   local pid age i
-  pid="$(pgrep -x picom | head -n1)" || return 0
+  pid="$(pgrep -x picom | head -n1)" || return 1
   for i in $(seq 1 25); do
     age="$(ps -o etimes= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
     if [ -n "$age" ] && [ "$age" -ge 2 ]; then return 0; fi
     sleep 0.2
   done
+  return 1
 }
 
 set_float() {
@@ -38,7 +40,7 @@ set_float() {
     sleep 0.2
   done
   # 属性落定后再让 picom 重算，否则新状态要等下一次窗口重绘才生效
-  wait_picom_ready
+  wait_picom_ready || true
   pkill -USR1 -x picom >/dev/null 2>&1 || true
 }
 
