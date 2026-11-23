@@ -8,6 +8,7 @@ export XDG_CACHE_HOME=$HOME/.cache
 # Chromium / Electron 系（Obsidian、Edge、VSCode）靠这个变量选密钥存储后端：
 # 变量为空或桌面环境无法识别时降级成 basic（明文），表现就是「系统中没有密钥存储」。
 # GNOME 放第一位让它们用 gnome-keyring；保留 bspwm 供识别桌面环境的程序使用。
+# 有意无条件覆写（不做 := 保护）：显示管理器给的 bspwm 会让 Electron 退回 basic 明文。
 export XDG_CURRENT_DESKTOP=GNOME:bspwm
 
 # GUI 会话(xsessionrc)与交互 shell 都要能找到 ~/.local/bin,否则 setting-about.sh 里的 fastfetch 之类会缺失
