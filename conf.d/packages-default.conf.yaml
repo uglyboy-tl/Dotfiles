@@ -11,11 +11,6 @@
     - vim
     - tmux
     # CLI 增强（zshrc / aliases 引用）
-    - fzf
-    - ripgrep
-    - zoxide
-    - atuin
-    - fastfetch
     - bat
     - duf
     # 邮件
@@ -24,5 +19,3 @@
     - offlineimap3
     - pass
     - lynx
-    # update-pi / update-peon 依赖 gh
-    - gh

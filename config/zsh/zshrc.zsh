@@ -84,7 +84,8 @@ zi ice depth=1; zi light romkatv/powerlevel10k
 # 工具初始化
 setopt no_nomatch
 # Ctrl-r 让给 fzf（OMZP::fzf 后加载会覆盖 atuin，这里显式关掉 atuin 的绑定避免两套互抢）
-eval "$(atuin init zsh --disable-ctrl-r --disable-up-arrow)"
+# atuin 由 binup 安装，不在 apt 清单里；未装时跳过，避免每个 shell 报 command not found
+(( $+commands[atuin] )) && eval "$(atuin init zsh --disable-ctrl-r --disable-up-arrow)"
 
 # Powerlevel10k 配置
 [[ ! -f ~/.config/zsh/.p10k.zsh ]] || source ~/.config/zsh/.p10k.zsh
