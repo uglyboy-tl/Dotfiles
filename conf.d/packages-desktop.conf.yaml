@@ -37,3 +37,5 @@
     - ncmpcpp
     # 脚本运行时
     - python3-dbus
+    # xdg-open 依赖 gio（否则 MIME 探测失败，视频被丢给浏览器）
+    - libglib2.0-bin
