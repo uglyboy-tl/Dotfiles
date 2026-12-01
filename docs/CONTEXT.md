@@ -26,25 +26,6 @@ _Avoid_: 源（那是"源文件"的位置）
 `conf.d` 的组合单元（`default` / `desktop` / `rpi`），不是操作系统。`default` 是命令行基座、始终运行，其余每次选一个。
 _Avoid_: 平台、系统（`platform` 在 crontab 声明里另有其义）
 
-## 渲染
-
-**颜色定义**：
-主题的**输入**，`themes/colors/<名>/colors.toml`。
-_Avoid_: colors 文件（会与产物混淆）
-
-**模板**：
-用 `{{ 变量 }}` 占位的骨架，`themes/templates/<app>.tpl`。
-
-**渲染**：
-从模板 + 颜色定义生成应用配置的过程；声明在 `themes/render.conf`。
-
-**产物**：
-渲染的输出（`~/.config/<app>/colors.*`、`gtk.css` 等）。产物不手改、不提交。
-_Avoid_: colors 文件（会与颜色定义混淆）
-
-**重载**：
-让已运行的应用重新读取产物的命令，声明在 `themes/render.conf` 第 4 列。
-
 ## 目录
 
 **`conf.d/`**：
@@ -64,15 +45,7 @@ _Avoid_: 桌面配置以外的泛称
 
 **`scripts/`**：
 用户脚本（以自研为主，含少量带上游署名的第三方），整个目录链入 `~/.local/bin`。
-_Avoid_: 脚本目录（不指名会与 `settings/` 混）
-
-**`settings/`**：
-设置菜单系统（入口 + 各设置项 + 函数库）。
-_Avoid_: 设置（单说"设置"会与"一个设置项"混淆）
-
-**`themes/`**：
-主题**输入**：颜色定义 + 模板 + 渲染声明。
-_Avoid_: 主题（"当前主题"是运行状态，不是这个目录）
+_Avoid_: 脚本目录（不指名会与 `desktop/scripts/` 混）
 
 **`data/`**：
 随仓库分发的外部数据（submodule）。
@@ -81,7 +54,7 @@ _Avoid_: 资源（含混）
 ## 状态与覆盖
 
 **状态**：
-运行时的当前值，写在 `$XDG_STATE_HOME`（如 `theme/current`、`settings/toggles/<key>`）。会变，不进版本控制。
+运行时的当前值，写在 `$XDG_STATE_HOME`。会变，不进版本控制。
 _Avoid_: 配置
 
 **本地覆盖**：
@@ -94,9 +67,6 @@ _Avoid_: 配置
 | config | `config/`（仓库里命令行环境的源文件） | `~/.config/`（系统配置目录） | 说全：`config/` 还是 `~/.config/` |
 | conf.d | 装配**声明** | `config/` 是**内容** | 两个平级目录，名字都是"配置"缩写但语义相反 |
 | source / 源 | **源文件**（vs 目标路径） | **镜像源**（pip/uv/npm 的下载源，目录 `config/sources/`） | 说"源文件"或"镜像源目录"，别单说 source |
-| 主题 | 一套配色定义 | 当前生效的主题 | 说"主题定义"或"当前主题" |
-| colors | 颜色定义（输入） | 颜色产物（输出） | 必须点明输入还是产物 |
-| settings | 设置菜单系统 | 一个设置项 | 说"设置菜单"或"某个设置项" |
 | binup | 第三方二进制管理器 | 它的配置 `binup/config.toml` | 别再写成 UV（UV 是另一个工具） |
 
 ## 慎用的说法
@@ -105,8 +75,7 @@ _Avoid_: 配置
 |------|------|------|
 | "UV 配置"指 binup | "binup 配置" | 曾因复制粘贴写错 |
 | "源"光说一个字 | "源文件" / "镜像源目录" | 两者都沾"源"，必须说清是哪个 |
-| "colors 文件"不说明输入还是产物 | "颜色定义"/"颜色产物" | 二者同名，必须点明 |
-| "脚本目录"不指明哪个 | `scripts/` / `desktop/scripts/` / `rpi/scripts/` / `settings/` | 四处都能叫"脚本" |
+| "脚本目录"不指明哪个 | `scripts/` / `desktop/scripts/` / `rpi/scripts/` | 三处都能叫"脚本" |
 
 ## 相关文档
 

@@ -43,7 +43,7 @@ cd ~/.local/share/dotfiles
 - `dotbot`、`dotbot-plugins/crontab`、`dotbot-plugins/apt`（安装器本身与指令插件，由 `install` 统一拉取）
 - `config/zsh/zinit`、`config/vim/vim-plug`（编辑器/Shell 插件管理器）
 - `desktop/mpv/{uosc,thumbfast}`（播放器界面）
-- `data/dynamic-wallpaper`、`data/rime-ice`
+- `data/rime-ice`
 
 克隆时若想一并取回：`git clone --recursive ...`，否则安装脚本会补拉。
 
@@ -58,7 +58,6 @@ cd ~/.local/share/dotfiles
 | ZSH | `~/.config/local/zshrc.after` | 最后加载 |
 | Vim | `~/.config/local/vimrc` | 由 `config/vim/vimrc` source |
 | TMUX | `~/.config/local/tmux` | 由 `config/tmux/tmux.conf` source |
-| 屏保 | `~/.config/local/idle-screensaver` | 由 `desktop/idle-screensaver/idle-screensaver.sh` source，设 `IDLE_SCREENSAVER_DIR` 等 |
 | Git | `~/.config/git/local` | 由 `config/git/config` include |
 | Polybar | `~/.config/local/polybar/bluetooth-battery.conf` | 蓝牙电量组件：每个 `[节]` 一个设备，字段 `mac`（优先）/`name`（兜底）/`icon` |
 
@@ -70,7 +69,6 @@ cd ~/.local/share/dotfiles
 
 ```bash
 systemctl --user daemon-reload
-systemctl --user enable --now idle-screensaver-dbus.service   # 屏保抑制（org.freedesktop.ScreenSaver）
 systemctl --user enable --now jellyfin-mpv-shim.service       # Jellyfin 投屏接收（mpv 播放）
 ```
 

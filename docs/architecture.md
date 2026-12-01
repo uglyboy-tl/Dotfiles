@@ -11,11 +11,9 @@ desktop/         桌面源文件（bspwm/polybar/rofi/...）与桌面脚本（de
 data/            随仓库分发的外部数据（壁纸、RIME 词库）
 rpi/             树莓派专用
 scripts/         用户入口脚本（整个目录链接到 ~/.local/bin；第三方脚本亦放此，靠文件头署名区分）
-settings/        设置菜单与可复用库（详见「脚本分层」）
-themes/          主题数据：颜色 + 模板 + 渲染声明(render.conf)
 ```
 
-设计遵循三点：**声明与内容分离**（`conf.d` 只声明映射，源文件各自独立）、**入口与库分离**（`scripts/` 面向用户，`settings/` 被复用）、**渲染而非手改**（颜色由模板生成，不直接编辑产物）。
+设计遵循两点：**声明与内容分离**（`conf.d` 只声明映射，源文件各自独立）、**入口与库分离**（`scripts/` 面向用户，可复用逻辑就近成库）。
 
 名词的准确定义与易混词对照见 [术语表](CONTEXT.md)。
 
@@ -55,37 +53,20 @@ $XDG_CONFIG_HOME/git/config: config/git/config
 
 ```
 scripts/                 用户入口（整个目录被链接到 ~/.local/bin）
-desktop/scripts/         桌面脚本（截图、barify、rofi-* 等，也被链接到 ~/.local/bin）
-settings/                设置菜单与可复用库
-├── settings             入口（解析 --gui → SELECTOR_UI，主循环）
-├── setting-*.sh         各设置项（选择→校验→应用）
-└── lib/                 函数库
-    ├── selectors.sh     界面抽象：select_ui / selector_gui_supported / epipe_init
-    ├── menu.sh          菜单循环：menu_loop / MENU_EXIT_ALL
-    ├── notify.sh        消息抽象：notify / notify_error
-    ├── render.sh        模板渲染：render
-    ├── toggles.sh       布尔开关引擎：发现 / 状态 / apply_all（无 UI）
-    ├── wallpaper.sh     壁纸引擎：风格 / 状态 / dwall / crontab（无 UI）
-    └── show.sh          内容展示：show_content
+desktop/scripts/         桌面脚本（剩余的个性化脚本，也被链接到 ~/.local/bin）
 ```
+
+本仓库只保留个人脚本与个人配置；状态栏、通知、截图等桌面层部件不在本仓库。
 
 分层规则：
 
 - **界面与逻辑解耦**：组件只调用 `select_ui`，不关心底层是 rofi 还是 fzf；界面由入口导出的 `SELECTOR_UI`（gui/tui）决定。
 - **消息与平台解耦**：统一走 `notify`，GUI 下桌面通知，否则回退命令行。
-- **选择器/消息/渲染都是可复用库**，新增设置项或工具时直接 source，不重复实现。
-- **不进 PATH 的桌面助手**：只被 WM 调用的脚本按功能放子目录（如 `desktop/idle-screensaver/idle-screensaver.sh`），由 `bspwmrc` 以 `$XDG_DATA_HOME/dotfiles/...` 绝对路径调用，不必链接到 `~/.local/bin`。
-- **systemd user unit** 放 `desktop/systemd/`（如 `idle-screensaver-dbus.service`、`jellyfin-mpv-shim.service`），由 dotbot 链接到 `$XDG_CONFIG_HOME/systemd/user/`；dotbot 不改 systemd 状态，需手动 `systemctl --user enable --now <unit>`。
+- **不进 PATH 的桌面助手**：只被 WM 调用的脚本按功能放子目录，由 `bspwmrc` 以绝对路径调用，不必链接到 `~/.local/bin`。
+- **systemd user unit** 放 `desktop/systemd/`（如 `jellyfin-mpv-shim.service`），由 dotbot 链接到 `$XDG_CONFIG_HOME/systemd/user/`；dotbot 不改 systemd 状态，需手动 `systemctl --user enable --now <unit>`。
 
-细节见 [设置菜单](settings.md)。
-
-## 主题渲染流程
-
-`themes/render.conf`（声明：应用 ← 模板 → 输出/重载）+ `themes/templates/<app>.tpl` + `themes/colors/<theme>/colors.toml`，由 `setting-theme.sh`（内部用 `render.sh`）生成 `~/.config/<app>/colors.*`，产物不手改。
-
-变量、重载方式、新增主题/应用等完整规则见 [主题系统](theming.md)。
 
 ## 状态与本地覆盖
 
-- **运行状态**：主题、壁纸等把当前值写入 `~/.local/state/<name>/current`，供下次启动与菜单高亮读取。
+- **运行状态**：运行时的当前值（如屏保抑制标志）写入 `$XDG_RUNTIME_DIR` 或 `$XDG_STATE_HOME`，不进版本控制。
 - **本地覆盖**：`~/.config/local/*` 与 `~/.config/git/local` 用于放机器私有内容，不纳入版本控制，详见 [安装与运维](installation.md#本地覆盖不进版本控制)。

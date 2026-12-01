@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=picom
+# 屏蔽系统的 /etc/xdg/autostart/picom.desktop（picom 包自带，Exec=picom 且无「已在跑就跳过」的保护）。
+# 否则 dex 每次跑 autostart 都会再起一个 picom，日志里就是
+#   session_init FATAL ERROR ] Another composite manager is already running
+# 现在唯一的启动点是 bspwmrc 的 `_o picom -b`（已经在跑就不动，重载不重启）。
+Hidden=true
+NoDisplay=true

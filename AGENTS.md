@@ -35,16 +35,11 @@ $XDG_CONFIG_HOME/zsh/.zshrc: config/zsh/zshrc.zsh
 
 `config/environment`（shell 语法）是唯一源头，把各软件的配置/数据/缓存重定向到 XDG 目录。它被链接到三个加载点：`.zshenv`（Shell 全量）、`~/.xsessionrc`（X session 全量）、`environment.d/60-xdg.conf`（systemd user，**子集**）。路径对不上时先查它。
 
-## 主题系统
-
-`themes/colors/<theme>/colors.toml` + `themes/templates/<app>.tpl` → `~/.config/<app>/`（渲染产物，不手改）。CLI 工具跟随终端 16 色、无需模板；GUI 应用（Polybar/Rofi/Dunst/Zathura）需独立模板。入口是 `settings` 菜单。
-
 ## 脚本约定
 
 - 用户入口在 `scripts/`，桌面入口在 `desktop/scripts/`，树莓派入口在 `rpi/scripts/`，均整个目录链接到 `~/.local/bin`。
 - 第三方脚本也放 `scripts/`，但文件头必须注明来源。
-- 设置相关复用逻辑在 `settings/`（库在 `settings/lib/`）。
-- 界面统一走 `selectors.sh` 的 `select_ui`（由 `SELECTOR_UI` 决定 rofi/fzf，组件不感知）；消息统一走 `notify.sh` 的 `notify`。
+- 本仓库只放个人配置与脚本；配色、壁纸、字体这类外观配置不由本仓库生成（产物落在 `~/.config/<app>/`）。
 - 无构建与测试框架。
 
 ## 文档导航
@@ -53,17 +48,14 @@ $XDG_CONFIG_HOME/zsh/.zshrc: config/zsh/zshrc.zsh
 
 | 主题 | 文档 |
 |------|------|
-| **想加东西**（软件配置/脚本/设置项/开关/主题/模板） | [docs/extending.md](docs/extending.md) |
-| **名词的规范含义**、易混词（config/conf.d、主题/colors、脚本位置） | [docs/CONTEXT.md](docs/CONTEXT.md) |
+| **想加东西**（软件配置/脚本/环境变量） | [docs/extending.md](docs/extending.md) |
+| **名词的规范含义**、易混词（config/conf.d、脚本位置、状态/覆盖） | [docs/CONTEXT.md](docs/CONTEXT.md) |
 | 安装/更新/卸载、conf.d 组合、submodule、本地覆盖 | [docs/installation.md](docs/installation.md) |
-| 整体结构、dotbot 装配、XDG 细节、脚本分层、主题渲染流程 | [docs/architecture.md](docs/architecture.md) |
-| 主题颜色/模板、新增主题或应用 | [docs/theming.md](docs/theming.md) |
-| 设置菜单组件、新增设置项、内部脚本 API | [docs/settings.md](docs/settings.md) |
+| 整体结构、dotbot 装配、XDG 细节、脚本分层 | [docs/architecture.md](docs/architecture.md) |
 | 维护笔记（Git 索引技巧、预览缓存、已知问题、待办） | [docs/maintenance.md](docs/maintenance.md) |
 | **Obsidian 笔记怎么写**（收录判据、结构、索引维护） | [docs/notes.md](docs/notes.md) |
 | 为什么这样设计、当初排除了什么 | [docs/adr/](docs/adr/) |
 | 某软件的配置放在哪 | [docs/reference/software.md](docs/reference/software.md) |
-| 与 Omarchy 的选型对比、可借鉴项 | [docs/reference/omarchy.md](docs/reference/omarchy.md) |
 | `~/.local/bin` 各命令 | [docs/reference/scripts.md](docs/reference/scripts.md) |
 | 快捷键 | [docs/reference/keybindings.md](docs/reference/keybindings.md) |
 

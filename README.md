@@ -6,7 +6,7 @@
 
 - **桌面**：BSPWM + sxhkd + Polybar + Rofi + Dunst + Picom，终端 Alacritty / Ghostty / URxvt
 - **终端与 Shell**：ZSH + Zinit + Powerlevel10k、TMUX、yazi、Atuin、FZF + Zoxide
-- **工作流**：统一设置菜单（主题 / 壁纸 / 字体 / 快捷键 / 关于）、自研主题渲染、邮件（offlineimap + notmuch + NeoMutt）
+- **工作流**：邮件（offlineimap + notmuch + NeoMutt）、`binup` 管理 CLI 二进制、截图/蓝牙/power menu 等桌面小脚本
 - **开发与 AI**：Git、UV / Bun / Python、Pi，配套 `binup` 管理 CLI 二进制
 
 设计取向：Unix 哲学（一个工具只做一件事）、平铺窗口管理、命令行优先。
@@ -34,8 +34,6 @@ desktop/      桌面环境配置（BSPWM、Polybar、Rofi、终端等）
 data/         外部数据（动态壁纸、RIME 词库等）
 rpi/          树莓派专用配置
 scripts/      用户脚本（整个目录链接到 ~/.local/bin）
-settings/     设置菜单与可复用脚本
-themes/       主题颜色定义与模板
 docs/         文档
 ```
 
@@ -45,7 +43,6 @@ docs/         文档
 - [扩展指南](docs/extending.md) - 想加软件/脚本/设置项/主题看这里
 - [术语表](docs/CONTEXT.md) - 名词的规范含义与易混词对照
 - [架构与设计](docs/architecture.md)
-- [主题系统](docs/theming.md) · [设置菜单](docs/settings.md)
 - 参考：[软件与配置路径](docs/reference/software.md) · [脚本](docs/reference/scripts.md) · [快捷键](docs/reference/keybindings.md)
 
 完整文档索引见 [docs/](docs/README.md)。

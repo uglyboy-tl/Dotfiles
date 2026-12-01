@@ -1,13 +1,11 @@
 # 脚本参考
 
-`~/.local/bin` 下各命令的用途与源文件位置。链接分两种：`scripts/*` 与 `desktop/scripts/*` 整体批量链接，`settings/settings` 与 `settings/setting-keybindings.sh` 单独链接（见[安装与运维](../installation.md)）。第三方脚本与自研脚本同在 `scripts/`，靠文件头署名区分，见 [ADR-0003](../adr/0003-scripts-layout.md)。
+`~/.local/bin` 下各命令的用途与源文件位置，均由 `scripts/*` 与 `desktop/scripts/*` 批量链接。第三方脚本与自研脚本同在 `scripts/`，靠文件头署名区分，见 [ADR-0003](../adr/0003-scripts-layout.md)。
 
 ## 用户命令
 
 | 命令 | 源文件 | 用途 |
 |------|--------|------|
-| `settings` | `settings/settings` | 设置菜单入口（主题/壁纸/字体/快捷键/关于），`--gui` 走 rofi，详见 [设置菜单](../settings.md) |
-| `keybindings` | `settings/setting-keybindings.sh` | 快捷键执行菜单（选中即执行，sxhkd `Super + k`） |
 | `binup` | `scripts/binup` | 自研二进制文件管理器（安装/更新 CLI 工具），配置见 `desktop/binup.toml` |
 | `peon` / `update-peon` | `scripts/peon` / `scripts/update-peon` | peon-ping 提示音（配合 Claude Code hooks，第三方）及升级 |
 | `update-pi` | `scripts/update-pi` | 更新 Pi agent |
@@ -20,17 +18,13 @@
 
 | 命令 | 源文件 | 用途 |
 |------|--------|------|
-| `screenshot` | `desktop/scripts/screenshot` | 区域/全屏截图（保存 + 复制 + 通知，sxhkd `Print`） |
-| `barify` | `desktop/scripts/barify` | 音量/亮度指示条（走 dunst/mako） |
-| `brightness` | `desktop/scripts/brightness` | 外接显示器亮度（DDC/CI，经 ddcutil）+ 通知指示 |
-| `dwall.sh` | `desktop/scripts/dwall.sh` | 动态壁纸，按时间切换，由 cron 每小时调用 |
-| `bluetooth` | `desktop/scripts/bluetooth` | 蓝牙设备 rofi 菜单（sxhkd `Super + b`） |
-| `reboot2bios` | `desktop/scripts/reboot2bios` | 重启进入 BIOS/UEFI |
+| `reboot2bios` | `desktop/scripts/reboot2bios` | 重启进入 BIOS/UEFI（power menu 调用） |
 | `reboot2win` | `desktop/scripts/reboot2win` | 重启进入 Windows（grub 条目） |
+
 
 ## polybar 菜单脚本
 
-只有 polybar 调用的 rofi 菜单脚本放在 `desktop/polybar/scripts/`，**不**链入 `~/.local/bin`，由 polybar 以绝对路径调用。蓝牙菜单因绑定全局快捷键，作为命令放在 `desktop/scripts/bluetooth`。
+只有 polybar 调用的 rofi 菜单脚本放在 `desktop/polybar/scripts/`，**不**链入 `~/.local/bin`，由 polybar 以绝对路径调用。
 
 | 脚本 | 用途 |
 |------|------|

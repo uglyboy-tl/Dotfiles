@@ -20,9 +20,6 @@
 [submodule "desktop/mpv/uosc"]
 	path = desktop/mpv/uosc
 	url = https://github.com/tomasklaen/uosc
-[submodule "data/dynamic-wallpaper"]
-	path = data/dynamic-wallpaper
-	url = https://github.com/adi1090x/dynamic-wallpaper
 [submodule "data/rime-ice"]
 	path = data/rime-ice
 	url = git@github.com:iDvel/rime-ice.git

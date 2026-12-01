@@ -25,49 +25,6 @@ super + {m,h,n}
 super + v
 	command -v xclip >/dev/null && mpv "$(xclip -selection clipboard -o 2>/dev/null)" || notify-send "需要安装 xclip: sudo apt install xclip"
 
-# 设置菜单 (rofi 选单)
-super + semicolon
-	~/.local/bin/settings --gui
-
-# 快捷键执行菜单（选中即执行）
-super + k
-	~/.local/bin/keybindings --gui
-
-# 蓝牙管理
-super + b
-	~/.local/bin/bluetooth
-
-# 重载配置：必须杀掉重启，USR1 重载后按键会失效
-super + Escape
-	pkill -x sxhkd; sleep 0.1; sxhkd & disown
-
-# === 截图 ===
-# 区域截图（保存+复制）
-Print
-	~/.local/bin/screenshot
-
-# 全屏截图（保存+复制）
-shift + Print
-	~/.local/bin/screenshot full
-
-# 区域截图（仅复制）
-ctrl + Print
-	~/.local/bin/screenshot copy
-
-# 全屏截图（仅复制）
-ctrl + shift + Print
-	~/.local/bin/screenshot copy-full
-
-# === 音量控制 ===
-# 音量 +/-/静音
-XF86Audio{RaiseVolume,LowerVolume,Mute}
-	~/.local/bin/barify v {i,d,m}
-
-# === 亮度控制 ===
-# 亮度 +/-（外接显示器 DDC/CI，走 ddcutil）
-XF86MonBrightness{Up,Down}
-	~/.local/bin/brightness {up,down}
-
 # === bspwm 窗管 ===
 # 退出重启
 super + alt + q
