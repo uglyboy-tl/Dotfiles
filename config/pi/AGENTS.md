@@ -54,16 +54,15 @@
 - 本机没有真正的 Node.js：`npm` / `npx` / `pnpm` / `yarn` 都不存在，`node` 只是转发到 bun 的 shim（`scripts/node`）。Node 生态命令一律用 bun：`bunx` 替代 `npx`，含其他文件里写死的 npx 用法。
 
 ### 浏览器自动化（playwright）
-- 浏览器自动化用 `playwright-cli <命令>`，技能文档里的命令原样执行。
-- **不下载浏览器**：永远不执行 `playwright install` / `playwright-cli install-browser`，只用系统已装的 branded 浏览器，agent 新开无头实例（不加 `--headed`）。按优先级取第一个存在的：
-  1. `--browser=msedge`：`/opt/microsoft/msedge/msedge` 存在（`which -a msedge`）。
-  2. `--browser=chrome`：只认真 Google Chrome，即 `/opt/google/chrome/chrome` 存在。
-  都不存在（如 nas）就不使用 playwright，直接说明不支持。
-- `--browser` 还接受 `chromium` / `firefox` / `webkit`，但这三个只能靠 playwright 自装构建，与上条冲突，不用；发行版 `/usr/bin/chromium` 和系统 firefox 也都认不到，别拿它们当再试的理由。
+- 用 `playwright-cli <命令>`，命令按技能文档原样执行。
+- 浏览器只从系统已装里取（不跑 `playwright install` / `install-browser`），新开无头实例（不加 `--headed`），按序取第一个存在的（都没有就不用 playwright，说明不支持）：
+  1. `--browser=msedge`：`/opt/microsoft/msedge/msedge` 存在
+  2. `--browser=chrome`：只认 `/opt/google/chrome/chrome`
+  3. `obscura`：`~/.local/bin/obscura` 存在（nas 无桌面机器只有它，自带渲染引擎）。`obscura serve --port 9222` 后 `playwright-cli attach --cdp=http://localhost:9222`；单页 `obscura fetch <url> --dump text|html|links`，截图 `--screenshot out.png`
+- `chromium` / `firefox` / `webkit` 只认 playwright 自装构建，发行版 `/usr/bin/chromium`、系统 firefox 都认不到，不用。
 - 不需要登录态：`playwright-cli open --browser=<名字>`，不碰用户 profile。
-- 产物（快照 / trace）落在 cwd 的 `.playwright-cli/`：本仓库已忽略，在别的项目里跑先补一行 `.gitignore`，或把 cwd 设成 `$TMPDIR`。收尾 `playwright-cli close`，`list` 看残留会话、`close-all` / `kill-all` 清干净，别留 daemon。
-- 需要用户登录态、浏览器没在跑：`--profile=` 指向它的用户数据目录（Edge / Chrome 在 `$XDG_CONFIG_HOME/{microsoft-edge,google-chrome}`，名字用 `ls $XDG_CONFIG_HOME` 确认），跑前 `pgrep -a <进程名>` 确认没启动，否则被 singleton 锁挡住。
-- 需要用户登录态、浏览器在跑：先跟用户说一句，由他选重开带 `--remote-debugging-port=9222` 的实例后 `playwright-cli attach --cdp=http://localhost:9222`，还是先退出浏览器再读目录；拿不到登录态就退回无头新实例并在回话里说明。
+- 产物（快照 / trace）落 cwd 的 `.playwright-cli/`（本仓库已忽略；在别处跑先补 `.gitignore` 或把 cwd 设为 `$TMPDIR`）。收尾 `close`；残留会话用 `list` 查、`close-all` / `kill-all` 清，别留 daemon。
+- 需要登录态：没在跑就用 `--profile=` 指向其用户数据目录（Edge / Chrome 在 `$XDG_CONFIG_HOME/{microsoft-edge,google-chrome}`），先 `pgrep -a <进程名>` 确认没启动（否则被 singleton 锁挡住）；已在跑就先问用户——重开带 `--remote-debugging-port=9222` 的实例后 `attach --cdp=http://localhost:9222`，还是退出浏览器再读目录。拿不到登录态就退回无头新实例并在回话里说明。
 
 ### 检索与抓取（pi-web-access 扩展，配置在 `~/.config/pi/web-search.json`）
 - 本机限制：视频分析与 YouTube 转录关着（`youtube.enabled` / `video.enabled` 为 false），这两种需求直接说明不支持；要字幕或视频元数据用 `dig` 技能。
