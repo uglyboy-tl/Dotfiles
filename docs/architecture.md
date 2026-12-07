@@ -60,8 +60,6 @@ desktop/scripts/         桌面脚本（剩余的个性化脚本，也被链接�
 
 分层规则：
 
-- **界面与逻辑解耦**：组件只调用 `select_ui`，不关心底层是 rofi 还是 fzf；界面由入口导出的 `SELECTOR_UI`（gui/tui）决定。
-- **消息与平台解耦**：统一走 `notify`，GUI 下桌面通知，否则回退命令行。
 - **不进 PATH 的桌面助手**：只被 WM 调用的脚本按功能放子目录，由 `bspwmrc` 以绝对路径调用，不必链接到 `~/.local/bin`。
 - **systemd user unit** 放 `desktop/systemd/`（如 `jellyfin-mpv-shim.service`），由 dotbot 链接到 `$XDG_CONFIG_HOME/systemd/user/`；dotbot 不改 systemd 状态，需手动 `systemctl --user enable --now <unit>`。
 

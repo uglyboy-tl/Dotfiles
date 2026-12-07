@@ -39,8 +39,8 @@
 | 软件 | 配置路径 |
 |------|----------|
 | BSPWM + sxhkd | `desktop/bspwm/` |
-| Polybar | `desktop/polybar/` |
-| Rofi | `desktop/rofi/` |
+| Polybar | `desktop/polybar/`（布局 `config.ini`、字体、其余模块与两个数据采集脚本）。launcher / 电源 / 日历三个入口由外部层提供，经 `include-modules.ini` 的 `include-file` 引入——**该文件与 `colors.ini` 缺失时 polybar 直接启动失败** |
+| Rofi | `desktop/rofi/`（`config.rasi` + `custom.rasi`）；`omakase-*.rasi` 是外部渲染的菜单主题产物，已在 `.gitignore` 忽略 |
 | Alacritty / Ghostty / URxvt | `desktop/alacritty/`、`desktop/ghostty/`、`desktop/X11/`；默认终端由 `x-terminal-emulator` 选择（`sudo update-alternatives --config x-terminal-emulator`） |
 | Dunst / Zathura / MPV | `desktop/dunst/dunstrc`、`desktop/zathura/`、`desktop/mpv/` |
 | Jellyfin MPV Shim | 仅纳管 `desktop/systemd/jellyfin-mpv-shim.service`；`conf.json` 有意不纳管（原因与关键设置见 [维护笔记](../maintenance.md#已知问题)），`cred.json`/`users.json` 属凭据留本地 |

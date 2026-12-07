@@ -26,10 +26,10 @@
 
 只有 polybar 调用的 rofi 菜单脚本放在 `desktop/polybar/scripts/`，**不**链入 `~/.local/bin`，由 polybar 以绝对路径调用。
 
-| 脚本 | 用途 |
-|------|------|
-| `rofi-powermenu.sh` | 电源 rofi 菜单（polybar powermenu 模块点击） |
-| `rofi-calendar.py` | rofi 月历弹出（polybar date 模块点击），主题 `desktop/rofi/calendar.rasi` |
+> polybar 的开始菜单 / 电源 / 日期三个模块的脚本已迁到 omakase：
+> `~/.local/share/omakase/scripts/rofi-{launcher,powermenu,calendar}.*`，
+> 对应主题由 `omakase theme` 渲染到 `~/.config/rofi/`。
+> 这里只剩状态栏自身的数据采集脚本。
 
 ## 树莓派命令（`rpi` 配置）
 
