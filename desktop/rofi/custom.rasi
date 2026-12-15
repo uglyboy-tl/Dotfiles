@@ -2,12 +2,11 @@
  * ROFI theme - 自定义主题
  */
 
-@import "colors"
+@import "omakase-base"
 
 window {
   location: center;
   anchor:   center;
-  border-radius: 10px;
   width: 1024px;
 
   transparency: "real";

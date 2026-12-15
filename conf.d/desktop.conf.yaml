@@ -63,6 +63,7 @@
     $XDG_CONFIG_HOME/polybar: desktop/polybar # 状态栏配置
     $XDG_CONFIG_HOME/rofi: desktop/rofi # 应用启动器（settings 主题由 selectors 按路径加载）
     $XDG_CONFIG_HOME/dunst/dunstrc: desktop/dunst/dunstrc # 桌面通知
+    $XDG_CONFIG_HOME/omakase/local.conf: desktop/omakase/local.conf # 只纳管用户覆盖，其余文件由 omakase 自己生成
     ## UDiskie 配置
     $XDG_CONFIG_HOME/udiskie/config.yml: desktop/udiskie/config.yml
 

@@ -16,10 +16,8 @@
 	padding = 18
 	horizontal_padding = 16
 	frame_width = 2
-	corner_radius = 10
 
-	# 文本设置
-	font = Maple Mono Normal CN 12
+	# 文本设置（font 由 omakase 渲染到 dunstrc.d/colors.conf）
 	line_height = 4
 	format = "%s\n%b"
 
@@ -29,9 +27,6 @@
 
 	# 启用堆叠重复通知（避免重复通知堆积）
 	stack_duplicates = true
-
-	# 圆角设置
-	corners = all
 
 	# 应用集成
 	dmenu = /usr/bin/rofi -dmenu -p dunst:

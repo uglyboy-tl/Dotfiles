@@ -11,6 +11,8 @@ desktop/*/colors.*
 
 # 外部主题流程在 rofi 目录生成的产物（命名不是 colors.*，需单独一条）
 desktop/rofi/omakase-*.rasi
+# 插件自己的渲染产物：一个插件一个目录（rofi/plugins/<id>/<名字>.rasi）
+desktop/rofi/plugins/
 
 # 任何被 omakase 覆盖前的备份（只在目标文件不是本项目生成的时候才会产生）
 desktop/*/*.omakase.bak
