@@ -42,6 +42,7 @@ file_pattern = "gh_*_{os}_{arch}"
 file_extension = "tar.gz"
 
 [packages.hugo-extended]
+enabled = "false"
 repo = "gohugoio/hugo"
 file_pattern = "hugo_extended_*_{os}-{arch}"
 file_extension = "tar.gz"
