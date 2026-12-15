@@ -8,19 +8,13 @@ local _d="${BASH_SOURCE[1]:-}"
 [[ -f "$_d/.env" ]]&&source "$_d/.env"||true
 }
 .env
-string.base64.encode(){ base64 -w 0 "$1" 2>/dev/null||base64 "$1" 2>/dev/null;}
-string.base64.decode(){ base64 -d 2>/dev/null||base64 -D 2>/dev/null;}
-string.escape.regex(){ printf '%s' "${1:-}"|sed 's/[].[\\^$*+?{}()|]/\\&/g; s/\//\\\//g';}
-string.escape.sed(){ printf '%s' "${1:-}"|sed 's/\\/\\\\/g; s/&/\\&/g; s/|/\\|/g';}
-string.trim(){
-local s="${1#"${1%%[![:space:]]*}"}"
-echo "${s%"${s##*[![:space:]]}"}"
+output.write(){
+[[ -n ${1:-} ]]||{
+printf "${3:-%s}" "$2"
+return 0
 }
-string.int.check(){ [[ $1 =~ ^-?[0-9]+$ ]];}
-string.natural.check(){ [[ $1 =~ ^[1-9][0-9]*$ ]];}
-string.float.check(){ [[ $1 =~ ^-?[0-9]+\.[0-9]+$ ]];}
-string.is_ascii(){ [[ $1 != *[![:ascii:]]* ]];}
-string.has_ansi(){ [[ $1 == *$'\x1b'* ]];}
+printf -v "$1" '%s' "$2"
+}
 console.stdout(){ printf "%s\n" "$*";}
 console.stderr(){ printf "%s\n" "$*" >&2;}
 console.repeat(){
@@ -38,31 +32,24 @@ done
 printf "%s" "$result"
 fi
 }
-console.align(){
-local padding=$(($1-$(console.display_width "$2")))
-((padding>0))&&printf "%s%${padding}s%s\n" "$2" "" "${*:3}"||printf "%s%s\n" "$2" "${*:3}"
-}
-console.indent(){ console.align $(($1*2)) "" "${*:2}";}
-console.ansi_width(){
-local width=0 i=0 len=${#1} flag=0
+_console.ansi_width(){
+local width=0 i=0 len=${#1} flag=0 char
 while ((i<len));do
-local char="${1:$((i++)):1}"
+char="${1:$((i++)):1}"
 ((flag))&&{
 [[ $char =~ [a-zA-Z] ]]&&flag=0
 continue
 }
 [[ $char == $'\x1b' ]]&&flag=1&&continue
-((width++))
+((width+=1))
 done
-echo "$width"
+_CONSOLE_WIDTH=$width
 }
-console.mixed_width(){
-local width=0 flag=0 i=0
-local hex_bytes=$(printf "%s" "$1"|od -An -tx1 -v|tr -d ' \n')
-local len=${#hex_bytes}
+_console.mixed_width(){
+local LC_ALL=C
+local width=0 flag=0 i=0 num s="$1" len=${#1}
 while ((i<len));do
-local num=$((0x${hex_bytes:i:2}))
-i=$((i+2))
+printf -v num '%d' "'${s:i++:1}"
 ((flag))&&{
 (((num >= 0x41 && num <= 0x5A)||(num >= 0x61 && num <= 0x7A)))&&flag=0
 continue
@@ -72,40 +59,56 @@ flag=1
 continue
 }
 ((num<=0x7F))&&{
-((width++))
+((width+=1))
 continue
 }
 ((num>=0xC2&&num<=0xDF))&&{
-((width++))
-i=$((i+2))
+((width+=1))
+i=$((i+1))
 continue
 }
 ((num>=0xE0&&num<=0xEF))&&{
 ((width+=2))
-i=$((i+4))
+i=$((i+2))
 continue
 }
 ((num>=0xF0&&num<=0xF7))&&{
 ((width+=2))
-i=$((i+6))
+i=$((i+3))
 }
 done
-echo "$width"
+_CONSOLE_WIDTH=$width
+}
+_console.display_width(){
+local s="${1:-}"
+[[ $s ]]||{
+_CONSOLE_WIDTH=0
+return 0
+}
+[[ $s == *[![:ascii:]]* ]]&&{
+_console.mixed_width "$s"
+return 0
+}
+[[ $s == *$'\x1b'* ]]&&_console.ansi_width "$s"||_CONSOLE_WIDTH=${#s}
 }
 console.display_width(){
-[[ $1 ]]||{
-echo "0"
-return
+_console.display_width "${1:-}"
+output.write "${2:-}" "$_CONSOLE_WIDTH" '%s\n'
 }
-! string.is_ascii "$1"&&console.mixed_width "$1"&&return
-string.has_ansi "$1"&&console.ansi_width "$1"||echo "${#1}"
+console.align(){
+_console.display_width "$2"
+local padding=$(($1-_CONSOLE_WIDTH))
+((padding>0))&&printf "%s%${padding}s%s\n" "$2" "" "${*:3}"||printf "%s%s\n" "$2" "${*:3}"
 }
-_CONSOLE_LAYOUT_UNDERLINE=$(console.repeat "=" 20)
+console.indent(){ console.align $(($1*2)) "" "${*:2}";}
+_CONSOLE_LAYOUT_UNDERLINE="===================="
 _CONSOLE_LAYOUT_DEPTH=0
 _CONSOLE_LAYOUT_ITEM_SEEN=1
 console.layout.section(){
+local w
+console.display_width "$1" w
 console.stdout "$1:"
-console.stdout "=${_CONSOLE_LAYOUT_UNDERLINE:0:$(console.display_width "$1")}"
+console.stdout "=${_CONSOLE_LAYOUT_UNDERLINE:0:w}"
 _CONSOLE_LAYOUT_ITEM_SEEN=0
 }
 console.layout.footer(){
@@ -121,7 +124,6 @@ console.layout.item.item(){
 console.indent "$_CONSOLE_LAYOUT_DEPTH" "$*"
 _CONSOLE_LAYOUT_ITEM_SEEN=1
 }
-console.layout.item.raw(){ _CONSOLE_LAYOUT_ITEM_SEEN=1;}
 console.layout.item.mid(){
 console.layout.item.item "├─" "$*"
 }
@@ -129,6 +131,38 @@ console.layout.item.end(){
 console.layout.item.item "└─" "$*"
 echo ""
 }
+console.layout.item.raw(){ _CONSOLE_LAYOUT_ITEM_SEEN=1;}
+string.base64.encode(){ base64 -w 0 "$1" 2>/dev/null||base64 "$1" 2>/dev/null;}
+string.base64.decode(){ base64 -d 2>/dev/null||base64 -D 2>/dev/null;}
+string.escape.regex(){
+local _s="${1:-}" _o="" _c _i
+for ((_i=0; _i<${#_s}; _i++));do
+_c="${_s:_i:1}"
+case "$_c" in
+']'|'.'|'['|\\|'^'|'$'|'*'|'+'|'?'|'{'|'}'|'('|')'|'|'|'/')_o+="\\$_c";;
+*)_o+="$_c"
+esac
+done
+output.write "${2:-}" "$_o"
+}
+string.escape.sed(){
+local _s="${1:-}" _o="" _c _i
+for ((_i=0; _i<${#_s}; _i++));do
+_c="${_s:_i:1}"
+case "$_c" in
+\\|'&'|'|')_o+="\\$_c";;
+*)_o+="$_c"
+esac
+done
+output.write "${2:-}" "$_o"
+}
+string.trim(){
+local _s="${1#"${1%%[![:space:]]*}"}"
+output.write "${2:-}" "${_s%"${_s##*[![:space:]]}"}"
+}
+string.int.check(){ [[ $1 =~ ^-?[0-9]+$ ]];}
+string.natural.check(){ [[ $1 =~ ^[1-9][0-9]*$ ]];}
+string.float.check(){ [[ $1 =~ ^-?[0-9]+\.[0-9]+$ ]];}
 ANSI_ESC=$'\033'
 ANSI_CSI="$ANSI_ESC["
 ansi.Color.IsAvailable(){
@@ -291,18 +325,6 @@ seen["k$elem"]=1
 done
 return 1
 }
-map.len(){
-local -n ref="$1"
-echo "${#ref[@]}"
-}
-map.contains(){
-local -n ref="$1"
-[[ -v "ref[$2]" ]]
-}
-map.get(){
-local -n ref="$1"
-[[ -v "ref[$2]" ]]&&echo "${ref[$2]}"||return 1
-}
 _USAGE_SCRIPT_FILENAME=${0##*/}
 _USAGE_SCRIPT_NAME=${SCRIPT_NAME:-$_USAGE_SCRIPT_FILENAME}
 _USAGE_SCRIPT_DESC=""
@@ -350,15 +372,16 @@ local -n _examples_ref=$3
 local -n _notices_ref=$4
 local -n _cmd_ref="_ARGS_CURRENT_SUBCOMMAND"
 local -n _cmd_desc_ref="_ARGS_SUBCOMMANDS_DESC"
+local _a=${#_cmd_desc_ref[@]} _b=${#_opts_ref[@]} _c=${#_args_ref[@]} _d=${#_examples_ref[@]} _e=${#_notices_ref[@]}
 echo ""
 usage.title
 echo ""
-usage.usage $(($(map.len _cmd_desc_ref)>0)) $(($(map.len _opts_ref)>0)) $(($(map.len _args_ref)>0))
-[[ -z $_cmd_ref ]]&&[[ $(map.len _cmd_desc_ref) -gt 0 ]]&&usage.section "Commands"&&usage.section.items _cmd_desc_ref
-[[ $(map.len _opts_ref) -gt 0 ]]&&usage.section "Options"&&usage.section.items _opts_ref
-[[ $(map.len _args_ref) -gt 0 ]]&&usage.section "Arguments"&&usage.section.items _args_ref
-[[ $(map.len _examples_ref) -gt 0 ]]&&usage.section "Examples"&&usage.section.items _examples_ref
-[[ $(map.len _notices_ref) -gt 0 ]]&&usage.section "Notices"&&usage.section.items _notices_ref
+usage.usage $((_a>0)) $((_b>0)) $((_c>0))
+[[ -z $_cmd_ref && $_a -gt 0 ]]&&usage.section "Commands"&&usage.section.items _cmd_desc_ref
+[[ $_b -gt 0 ]]&&usage.section "Options"&&usage.section.items _opts_ref
+[[ $_c -gt 0 ]]&&usage.section "Arguments"&&usage.section.items _args_ref
+[[ $_d -gt 0 ]]&&usage.section "Examples"&&usage.section.items _examples_ref
+[[ $_e -gt 0 ]]&&usage.section "Notices"&&usage.section.items _notices_ref
 [[ -z $_cmd_ref ]]&&usage.footer||true
 }
 usage.version(){ console.stdout "$BRIGHT_CYAN$_USAGE_SCRIPT_NAME$NC version $BRIGHT_GREEN${VERSION:-null}$NC";}
@@ -412,13 +435,29 @@ args.add_subcommand(){
 _ARGS_SUBCOMMANDS["$1"]="$3"
 _ARGS_SUBCOMMANDS_DESC["$1"]="$2"
 }
+args.add_subcommand_from(){
+args.add_subcommand "$2" "$3" "@lazy:$1:$4"
+}
+args.add_subcommand_exec(){
+args.add_subcommand "$1" "$2" "@exec:$3"
+}
 args.dispatch(){
 local cmd="${1:-}"
 [[ -v "_ARGS_SUBCOMMANDS[$cmd]" ]]&&{
-local handler="${_ARGS_SUBCOMMANDS[$cmd]}"
+local handler="${_ARGS_SUBCOMMANDS[$cmd]}" module fn
 _ARGS_CURRENT_SUBCOMMAND="$cmd"
 shift
-"$handler" "$@"
+case "$handler" in
+@lazy:*)handler="${handler#@lazy:}"
+module="${handler%%:*}"
+fn="${handler#*:}"
+import "$module"||exit 1
+"$fn" "$@"
+;;
+@exec:*)exec "${handler#@exec:}" "$@"
+;;
+*)"$handler" "$@"
+esac
 exit $?
 }
 return 1
@@ -482,8 +521,8 @@ local -a _ARGS_TEMP_ARGS=("${_ARGS_ARGS[@]}")
 for value in "${_ARGS_OPT_ARGS[@]}";do
 unset "_ARGS_TEMP_ARGS[$value]"
 done
-declare -ga _ARGS_FINAL_ARGS=("${_ARGS_TEMP_ARGS[@]}")
-[[ $(map.len _ARGS_HELP_ARGS) -eq 0 ]]&&[[ $(array.len _ARGS_FINAL_ARGS) -gt 0 ]]&&log.error "invalid positional arguments"&&return 1||true
+_ARGS_FINAL_ARGS=("${_ARGS_TEMP_ARGS[@]}")
+[[ ${#_ARGS_HELP_ARGS[@]} -eq 0 && ${#_ARGS_FINAL_ARGS[@]} -gt 0 ]]&&log.error "invalid positional arguments"&&return 1||true
 }
 args.has(){
 for o in "$@";do
@@ -492,18 +531,31 @@ done
 return 1
 }
 args.get(){
+declare -p _ARGS_OPT_ARGS &>/dev/null||return 1
+local i
 for o in "$@";do
-i=$(args.opt.arg_index "$o")
-if [[ $i ]];then
+i="${_ARGS_OPT_ARGS[$o]:-}"
+[[ $i ]]||continue
 args.arg "$i"
 return 0
-fi
 done
 return 1
 }
-args.args(){ echo "_ARGS_FINAL_ARGS";}
+args.get.into(){
+local _d="${1:-}" _i _o
+[[ -n $_d ]]||return 1
+shift
+declare -p _ARGS_OPT_ARGS &>/dev/null||return 1
+for _o in "$@";do
+_i="${_ARGS_OPT_ARGS[$_o]:-}"
+[[ $_i ]]||continue
+output.write "$_d" "${_ARGS_ARGS[$_i]}"
+return
+done
+return 1
+}
+args.args(){ output.write "${1:-}" _ARGS_FINAL_ARGS '%s\n';}
 args.arg(){ array.get _ARGS_ARGS "$1";}
-args.opt.arg_index(){ echo "${_ARGS_OPT_ARGS[$1]:-}";}
 args.show_help(){
 usage.show _ARGS_HELP_OPTIONS _ARGS_HELP_ARGS _ARGS_HELP_EXAMPLES _ARGS_HELP_NOTICES
 }
@@ -542,42 +594,6 @@ armv7l|armhf)echo "armhf";;
 i686|i386|i586)echo "i386";;
 *)echo "$arch"
 esac
-}
-fs.file.exists(){ [[ -f $1 ]];}
-fs.dir.exists(){ [[ -d $1 ]];}
-fs.write(){
-local _f="$1"
-mkdir -p "$(dirname "$1")"
-shift
-(($#>0))&&printf "%s\n" "$@" >"$_f"||: >"$_f"
-}
-fs.find(){ local _n=$(awk -v s="${3:-1}" -v p="$2" 'NR>=s && $0~p{print NR; exit}' "$1" 2>/dev/null)&&[[ $_n ]]&&echo "$_n"||return 1;}
-fs.replace(){
-local _repl=$(string.escape.sed "$3")
-[[ -n ${4:-} ]]&&sed -i "$4,/$2/{/$2/{s|.*|$_repl|}}" "$1"||sed -i "/$2/{s|.*|$_repl|}" "$1"
-}
-fs.insert(){ sed -i "/$2/a\\$3" "$1" 2>/dev/null;}
-fs.rmline(){ [[ -n $4 ]]&&sed -i "$4,/$2/{/$2/d}" "$1" 2>/dev/null||sed -i "/$2/d" "$1" 2>/dev/null;}
-fs.cleanup(){ ls -t "$1"* 2>/dev/null|tail -n +$((${2:-3}+1))|xargs -r rm -f;}
-fs.mktemp(){ mktemp "$@" 2>/dev/null||{
-echo "fs.mktemp: failed to create temp file" >&2
-return 1
-};}
-fs.file.extract(){
-local path=$(realpath "$1") base=$(basename "$1")
-(builtin cd "$2" >/dev/null||return 1
-case "${base,,}" in
-*.zip|*.war|*.jar|*.ear|*.sublime-package|*.ipa|*.ipsw|*.xpi|*.apk|*.aar|*.whl|*.vsix|*.crx|*.pk3|*.pk4)unzip -q "$path";;
-*.tar.gz|*.tgz)tar -zxf "$path";;
-*.tar.bz2|*.tbz|*.tbz2|*.tar.bz)tar -jxf "$path";;
-*.tar.xz|*.txz)tar -xJf "$path";;
-*.tar)tar -xf "$path";;
-*.gz)gzip -dc "$path" >"${base%.gz}";;
-*.bz2)bzip2 -dc "$path" >"${base%.bz2}";;
-*.xz)xz -dc "$path" >"${base%.xz}";;
-*)chmod +x "$path"
-cp "$path" "${base%%.*}"
-esac)
 }
 declare -g _JSON_BIN
 _JSON_BIN="$(command -v jq 2>/dev/null||true)"
@@ -668,10 +684,14 @@ local -r content_type="$4"
 local curl_cmd
 requests.request.build curl_cmd "$method" "$url" "$body" "$content_type"||return 1
 local temp_body
-temp_body="$(fs.mktemp)"||return 1
+temp_body="$(mktemp 2>/dev/null)"||{
+log.error "failed to create temp file"
+return 1
+}
 local temp_headers
-temp_headers="$(fs.mktemp)"||{
+temp_headers="$(mktemp 2>/dev/null)"||{
 rm -f "$temp_body"
+log.error "failed to create temp file"
 return 1
 }
 local status_code curl_exit=0
@@ -715,7 +735,7 @@ if [[ -n $failed_expected ]];then
 failed_actual=$(stat -c%s "$part" 2>/dev/null)||failed_actual=0
 if ((failed_actual>failed_expected));then
 rm -f "$part"
-log.warn "残留分片($failed_actual) 大于资源($failed_expected)，已丢弃：$target"
+log.warn "partial download ($failed_actual) exceeds expected resource ($failed_expected), discarded: $target"
 fi
 fi
 return 1
@@ -728,7 +748,7 @@ if [[ -n $expected && $actual != "$expected" ]];then
 if ((actual>expected));then
 rm -f "$part"
 fi
-log.error "下载大小不符：实际 $actual，预期 $expected（$url）"
+log.error "download size mismatch: actual $actual, expected $expected ($url)"
 return 1
 fi
 mv -f "$part" "$target"
@@ -1061,33 +1081,102 @@ local w="${1%%x*}" h="${1##*x}" min="$2" s=1
 while ((w*s*h*s<min));do ((s++));done
 printf '%sx%s' "$((w*s))" "$((h*s))"
 }
+fs.file.exists(){ [[ -f $1 ]];}
+fs.dir.exists(){ [[ -d $1 ]];}
+fs.write(){
+local _f="$1" _d
+[[ $_f == */* ]]&&{
+_d="${_f%/*}"
+[[ -n $_d ]]||_d="/"
+[[ -d $_d ]]||mkdir -p "$_d"
+}
+shift
+(($#))&&{
+printf "%s\n" "$@" >"$_f"
+return
+}
+: >"$_f"
+}
+fs.find(){
+local _f="$1" _p="$2" _s="${3:-1}" _l _i=0 _r=""
+[[ -f $_f ]]||return 1
+[[ $_s =~ ^[0-9]+$ ]]&&((_s>1))||_s=1
+while IFS= read -r _l||[[ -n $_l ]];do
+((++_i<_s))&&continue
+[[ $_l =~ $_p ]]||continue
+_r=$_i
+break
+done <"$_f"
+[[ $_r ]]||return 1
+output.write "${4:-}" "$_r" '%s\n'
+}
+fs.replace(){
+local _r
+string.escape.sed "$3" _r||return 1
+[[ -n ${4:-} ]]&&sed -i "$4,/$2/{/$2/{s|.*|$_r|}}" "$1"||sed -i "/$2/{s|.*|$_r|}" "$1"
+}
+fs.insert(){ sed -i "/$2/a\\$3" "$1" 2>/dev/null;}
+fs.cleanup(){ ls -t "$1"* 2>/dev/null|tail -n +$((${2:-3}+1))|xargs -r rm -f;}
+fs.mktemp(){ mktemp "$@" 2>/dev/null||{
+echo "fs.mktemp: failed to create temp file" >&2
+return 1
+};}
+fs.file.extract(){
+local path=$(realpath "$1") base=$(basename "$1")
+(builtin cd "$2" >/dev/null||return 1
+case "${base,,}" in
+*.zip|*.war|*.jar|*.ear|*.sublime-package|*.ipa|*.ipsw|*.xpi|*.apk|*.aar|*.whl|*.vsix|*.crx|*.pk3|*.pk4)unzip -q "$path";;
+*.tar.gz|*.tgz)tar -zxf "$path";;
+*.tar.bz2|*.tbz|*.tbz2|*.tar.bz)tar -jxf "$path";;
+*.tar.xz|*.txz)tar -xJf "$path";;
+*.tar)tar -xf "$path";;
+*.gz)gzip -dc "$path" >"${base%.gz}";;
+*.bz2)bzip2 -dc "$path" >"${base%.bz2}";;
+*.xz)xz -dc "$path" >"${base%.xz}";;
+*)chmod +x "$path"
+cp "$path" "${base%%.*}"
+esac)
+}
+map.len(){
+local -n ref="$1"
+echo "${#ref[@]}"
+}
+map.contains(){
+local -n ref="$1"
+[[ -v "ref[$2]" ]]
+}
+map.get(){
+local -n ref="$1"
+[[ -v "ref[$2]" ]]&&echo "${ref[$2]}"||return 1
+}
 : "${XDG_CONFIG_HOME:=$HOME/.config}"
 : "${XDG_DATA_HOME:=$HOME/.local/share}"
 : "${XDG_STATE_HOME:=$HOME/.local/state}"
 : "${XDG_CACHE_HOME:=$HOME/.cache}"
 : "${SCRIPT_NAME:=}"
 path.script_name(){
-echo "${SCRIPT_NAME,,}"
+output.write "${1:-}" "${SCRIPT_NAME,,}" '%s\n'
 }
 path.config_dir(){
-: "${SCRIPT_CONFIG_DIR:=$XDG_CONFIG_HOME/$(path.script_name)}"
-echo "$SCRIPT_CONFIG_DIR"
+: "${SCRIPT_CONFIG_DIR:=$XDG_CONFIG_HOME/${SCRIPT_NAME,,}}"
+output.write "${1:-}" "$SCRIPT_CONFIG_DIR" '%s\n'
 }
 path.data_dir(){
-: "${SCRIPT_DATA_DIR:=$XDG_DATA_HOME/$(path.script_name)}"
-echo "$SCRIPT_DATA_DIR"
+: "${SCRIPT_DATA_DIR:=$XDG_DATA_HOME/${SCRIPT_NAME,,}}"
+output.write "${1:-}" "$SCRIPT_DATA_DIR" '%s\n'
 }
 path.state_dir(){
-: "${SCRIPT_STATE_DIR:=$XDG_STATE_HOME/$(path.script_name)}"
-echo "$SCRIPT_STATE_DIR"
+: "${SCRIPT_STATE_DIR:=$XDG_STATE_HOME/${SCRIPT_NAME,,}}"
+output.write "${1:-}" "$SCRIPT_STATE_DIR" '%s\n'
 }
 path.cache_dir(){
-: "${SCRIPT_CACHE_DIR:=$XDG_CACHE_HOME/$(path.script_name)}"
-echo "$SCRIPT_CACHE_DIR"
+: "${SCRIPT_CACHE_DIR:=$XDG_CACHE_HOME/${SCRIPT_NAME,,}}"
+output.write "${1:-}" "$SCRIPT_CACHE_DIR" '%s\n'
 }
 path.log_dir(){
-: "${SCRIPT_LOG_DIR:=$(path.state_dir)/logs}"
-echo "$SCRIPT_LOG_DIR"
+: "${SCRIPT_STATE_DIR:=$XDG_STATE_HOME/${SCRIPT_NAME,,}}"
+: "${SCRIPT_LOG_DIR:=$SCRIPT_STATE_DIR/logs}"
+output.write "${1:-}" "$SCRIPT_LOG_DIR" '%s\n'
 }
 declare -ga _CONFIG_REGISTERED=()
 declare -gA _CONFIG_ARRAY_REGISTERED=()
@@ -1096,14 +1185,29 @@ declare -gA _CONFIG_VALUES=()
 declare -gA _CONFIG_TYPES=()
 declare -gA _CONFIG_DESCS=()
 declare -gi _CONFIG_STRICT_MODE=1
-config.path(){
-[[ -n ${_CONFIG_PATH+x} ]]&&echo "$_CONFIG_PATH"&&return 0
+_CONFIG_PATH_RESOLVED=""
+_config.resolve_path(){
+[[ -n ${_CONFIG_PATH:-} ]]&&{
+_CONFIG_PATH_RESOLVED="$_CONFIG_PATH"
+return 0
+}
 local _f="config.toml"
-[[ -f $_f ]]&&echo "$_f"&&return 0
-_f="$(path.config_dir)/config.toml"
-[[ -f $_f ]]&&echo "$_f"&&return 0
+[[ -f $_f ]]&&{
+_CONFIG_PATH_RESOLVED="$_f"
+return 0
+}
+path.config_dir _f||return 1
+_f="$_f/config.toml"
+[[ -f $_f ]]&&{
+_CONFIG_PATH_RESOLVED="$_f"
+return 0
+}
 log.error "config file not found: $_f"
 return 1
+}
+config.path(){
+_config.resolve_path||return 1
+output.write "${1:-}" "$_CONFIG_PATH_RESOLVED" '%s\n'
 }
 config.register(){
 array.contains _CONFIG_REGISTERED "$1"&&log.warn "key $1 defined more than once"||_CONFIG_REGISTERED+=("$1")
@@ -1118,8 +1222,11 @@ unset '_CONFIG_REGISTERED[-1]'
 }
 config.loose(){ _CONFIG_STRICT_MODE=0;}
 config.load(){
-local _f="${1:-$(config.path)}" _in_arr=false _table=""
-[[ -z $_f ]]&&return 1
+local _f="${1:-}" _in_arr=false _table=""
+if [[ -z $_f ]];then
+_config.resolve_path||return 1
+_f="$_CONFIG_PATH_RESOLVED"
+fi
 while IFS= read -r line||[[ -n $line ]];do
 [[ $line =~ ^[[:space:]]*$ ]]&&continue
 [[ $line =~ ^[[:space:]]*# ]]&&continue
@@ -1144,7 +1251,7 @@ done <"$_f"
 }
 config.keys(){ printf "%s\n" "${_CONFIG_REGISTERED[@]}";}
 config.has(){ [[ -v "_CONFIG_VALUES[$1]" ]];}
-config.get(){ [[ -v "_CONFIG_VALUES[$1]" ]]&&echo "${_CONFIG_VALUES[$1]}"||return 1;}
+config.get(){ [[ -v "_CONFIG_VALUES[$1]" ]]&&output.write "${2:-}" "${_CONFIG_VALUES[$1]}" '%s\n'||return 1;}
 config.set(){
 ! array.contains "_CONFIG_REGISTERED" "$1"&&{
 log.error "unregistered config key: $1"
@@ -1164,7 +1271,7 @@ seen["${part%%.*}"]=1
 done
 printf "%s\n" "${!seen[@]}"
 }
-config.array.items(){ [[ -v "_CONFIG_ARRAY_ITEMS[$1]" ]]&&echo "${_CONFIG_ARRAY_ITEMS[$1]}";}
+config.array.items(){ [[ -v "_CONFIG_ARRAY_ITEMS[$1]" ]]&&output.write "${2:-}" "${_CONFIG_ARRAY_ITEMS[$1]}" '%s\n';}
 _config.list.contains(){
 local -n _ref="$1"
 local -a _t=()
@@ -1176,7 +1283,7 @@ map.contains _CONFIG_ARRAY_REGISTERED "$1"||return 1
 (($#>=2))&&_config.list.contains _CONFIG_ARRAY_ITEMS "$1" "$2"||(($#<2))||return 1
 (($#>=3))&&_config.list.contains _CONFIG_ARRAY_REGISTERED "$1" "$3"||(($#<3))||return 1
 }
-config.array.get(){ [[ -v "_CONFIG_VALUES["$1.$2.$3"]" ]]&&echo "${_CONFIG_VALUES["$1.$2.$3"]}"||return 1;}
+config.array.get(){ [[ -v "_CONFIG_VALUES["$1.$2.$3"]" ]]&&output.write "${4:-}" "${_CONFIG_VALUES["$1.$2.$3"]}" '%s\n'||return 1;}
 config.array.add(){
 _config.list.contains _CONFIG_ARRAY_ITEMS "$1" "$2"&&return 0
 _CONFIG_ARRAY_ITEMS["$1"]+=" $2"
@@ -1195,25 +1302,41 @@ _CONFIG_VALUES["$1.$2.$3"]=$4
 }
 config.type(){ [[ -v "_CONFIG_TYPES[$1]" ]]&&echo "${_CONFIG_TYPES[$1]}";}
 config.desc(){ [[ -v "_CONFIG_DESCS[$1]" ]]&&echo "${_CONFIG_DESCS[$1]}";}
-cache.dir(){
+_CACHE_DIR=""
+_CACHE_PATH=""
+_CACHE_KEY=""
+_cache.resolve_dir(){
 local dir
-dir="$(path.cache_dir)"||return 1
+path.cache_dir dir||return 1
 [[ -n ${1:-} ]]&&dir="$dir/$1"
-mkdir -p "$dir" 2>/dev/null||return 1
-printf '%s' "$dir"
+[[ -d $dir ]]||mkdir -p "$dir" 2>/dev/null||return 1
+_CACHE_DIR="$dir"
+}
+_cache.resolve_path(){
+local key="${2:-}"
+[[ $key != */* && $key != *..* ]]||return 1
+_cache.resolve_dir "${1:-default}"||return 1
+_CACHE_PATH="$_CACHE_DIR/$key"
+}
+cache.dir(){
+_cache.resolve_dir "${1:-}"||return 1
+output.write "${2:-}" "$_CACHE_DIR"
 }
 cache.key(){
+local s r n
 if command -v sha256sum >/dev/null 2>&1;then
-printf '%s\0' "$@"|sha256sum|cut -c1-40
+s="$(printf '%s\0' "$@"|sha256sum)"
+_CACHE_KEY="${s:0:40}"
 else
-printf '%s\0' "$@"|cksum|tr -s ' ' '-'
+s="$(printf '%s\0' "$@"|cksum)"
+read -r r n <<<"$s"
+_CACHE_KEY="$r-$n"
 fi
+printf '%s' "$_CACHE_KEY"
 }
 cache.path(){
-local dir key="${2:-}"
-[[ $key != */* && $key != *..* ]]||return 1
-dir="$(cache.dir "${1:-default}")"||return 1
-printf '%s/%s' "$dir" "$key"
+_cache.resolve_path "$1" "$2"||return 1
+output.write "${3:-}" "$_CACHE_PATH"
 }
 cache.fresh(){
 local file="$1" ttl="${2:-0}" mtime
@@ -1221,12 +1344,13 @@ local file="$1" ttl="${2:-0}" mtime
 [[ $ttl =~ ^[0-9]+$ ]]||return 1
 ((ttl>0))||return 1
 mtime=$(stat -c %Y "$file" 2>/dev/null)||mtime=$(stat -f %m "$file" 2>/dev/null)||return 1
-(($(date +%s)-mtime<ttl))
+local now
+printf -v now '%(%s)T' -1
+((now-mtime<ttl))
 }
 cache.put(){
-local f tmp
-f="$(cache.path "$1" "$2")"||return 1
-tmp="$f.$$"
+_cache.resolve_path "$1" "$2"||return 1
+local f="$_CACHE_PATH" tmp="$_CACHE_PATH.$$"
 printf '%s' "${3:-}" >"$tmp" 2>/dev/null||{
 rm -f "$tmp"
 return 1
@@ -1237,21 +1361,26 @@ return 1
 }
 }
 cache.get(){
-local f
-f="$(cache.path "$1" "$2")"||return 1
-cache.fresh "$f" "${3:-0}"||return 1
-cat "$f"
+_cache.resolve_path "$1" "$2"||return 1
+local _f="$_CACHE_PATH" _c=""
+cache.fresh "$_f" "${3:-0}"||return 1
+[[ -r $_f ]]||return 1
+IFS= read -r -d '' _c <"$_f"||[[ -n $_c || ! -s $_f ]]||return 1
+output.write "${4:-}" "$_c"
 }
 cache.clear(){
-local dir
-dir="$(cache.dir "${1:-}")"||return 1
-rm -rf "$dir"
+_cache.resolve_dir "${1:-}"||return 1
+rm -rf "$_CACHE_DIR"
 }
-requests.cache.path(){ cache.path http "$(cache.key "$1")";}
+requests.cache.path(){
+cache.key "$1" >/dev/null||return 1
+cache.path http "$_CACHE_KEY" >/dev/null||return 1
+output.write "${2:-}" "$_CACHE_PATH"
+}
 requests.cache.fresh(){ cache.fresh "$1" "${2:-0}";}
 requests.cache.fetch(){
 local url="$1" cache meta tmp response code etag="" modified=""
-cache=$(requests.cache.path "$url")||return 1
+requests.cache.path "$url" cache||return 1
 meta="$cache.meta"
 tmp="$cache.tmp"
 if [[ -f $cache && -f $meta ]];then
@@ -1283,7 +1412,7 @@ return 0
 }
 requests.cache.ensure(){
 local url="$1" cache
-cache=$(requests.cache.path "$url")||return 1
+requests.cache.path "$url" cache||return 1
 requests.cache.fresh "$cache" "${2:-0}"&&return 0
 requests.cache.fetch "$url"&&return 0
 [[ -f $cache ]]&&log.warn "requests.cache: origin fetch failed, falling back to stale cache ($url)"&&return 0
@@ -1641,8 +1770,7 @@ local dir name
 dir="$(fs.mktemp -d)"||return 1
 while IFS= read -r name;do
 provider.creds_ok "$name"||continue
-(printf '%s\t%s\n' "$name" "$(provider.probe "$name")" >"$dir/$name") \
-&
+(printf '%s\t%s\n' "$name" "$(provider.probe "$name")" >"$dir/$name")&
 done < <(provider.list)
 wait
 cat "$dir"/* 2>/dev/null||true
@@ -2170,7 +2298,7 @@ provider_zai_body(){ openai_compat.body;}
 provider_zai_parse(){ openai_compat.parse "$1";}
 provider.register zai
 VERSION="0.3.0"
-PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")"&&pwd)"
+[[ ${BASH_SOURCE[0]} == */* ]]&&PROJECT_ROOT="${BASH_SOURCE[0]%/*}"||PROJECT_ROOT="."
 IMAGINE_ERROR_FILE="${TMPDIR:-/tmp}/.imagine-err.$$"
 rm -f "$IMAGINE_ERROR_FILE"
 cmd_generate(){
@@ -2199,14 +2327,14 @@ IMAGINE_JSON=""
 IMAGINE_ERROR=""
 args.has "--json"&&IMAGINE_JSON=true
 local prompt promptfile ar raw_size extra quality
-prompt="$(args.get "-p" "--prompt")"||prompt=""
-promptfile="$(args.get "-P" "--promptfile")"||promptfile=""
-OUTPUT="$(args.get "-o" "--output")"||OUTPUT=""
-PROVIDER="$(args.get "--provider")"||PROVIDER=""
-MODEL="$(args.get "-m" "--model")"||MODEL=""
-ar="$(args.get "--ar")"||ar=""
-raw_size="$(args.get "-s" "--size")"||raw_size=""
-quality="$(args.get "-q" "--quality")"||quality=""
+args.get.into prompt "-p" "--prompt"||prompt=""
+args.get.into promptfile "-P" "--promptfile"||promptfile=""
+args.get.into OUTPUT "-o" "--output"||OUTPUT=""
+args.get.into PROVIDER "--provider"||PROVIDER=""
+args.get.into MODEL "-m" "--model"||MODEL=""
+args.get.into ar "--ar"||ar=""
+args.get.into raw_size "-s" "--size"||raw_size=""
+args.get.into quality "-q" "--quality"||quality=""
 QUALITY_EXPLICIT=false
 if [[ -n $quality ]];then
 [[ $quality == normal || $quality == 2k ]]||{
@@ -2217,13 +2345,13 @@ QUALITY_EXPLICIT=true
 fi
 QUALITY="${quality:-normal}"
 [[ $QUALITY == 2k ]]&&IMAGE_SIZE=2K||IMAGE_SIZE=1K
-COUNT="$(args.get "-n" "--count")"||COUNT="1"
+args.get.into COUNT "-n" "--count"||COUNT="1"
 string.natural.check "$COUNT"||COUNT=1
-SEED="$(args.get "--seed")"||SEED=""
-NEGATIVE="$(args.get "--negative-prompt")"||NEGATIVE=""
-STYLE="$(args.get "--style")"||STYLE=""
-REF="$(args.get "--ref")"||REF=""
-extra="$(args.get "--extra")"||extra=""
+args.get.into SEED "--seed"||SEED=""
+args.get.into NEGATIVE "--negative-prompt"||NEGATIVE=""
+args.get.into STYLE "--style"||STYLE=""
+args.get.into REF "--ref"||REF=""
+args.get.into extra "--extra"||extra=""
 if [[ -n $promptfile ]];then
 [[ -f $promptfile ]]||{
 common.fail "Prompt file not found: $promptfile"
@@ -2278,25 +2406,32 @@ OUTPUT="$(common.output_path "$OUTPUT" "$PROVIDER")"
 compose.generate "$PROVIDER" "$OUTPUT"
 }
 _providers_pad(){
-local w="$1" s="$2" pad
-pad=$((w-$(console.display_width "$s")))
+local w="$1" s="$2" pad sw _sp
+console.display_width "$s" sw
+pad=$((w-sw))
 ((pad<0))&&pad=0
-printf '%s%*s' "$s" "$pad" ""
+printf -v _sp '%*s' "$pad" ''
+output.write "${3:-}" "$s$_sp"
 }
 _providers_caps(){
 console.layout.item.raw
-printf '  %s%s%s%s\n' "$(_providers_pad 14 "PROVIDER")" "$(_providers_pad 10 "SIZE")" \
-"$(_providers_pad 8 "REF")" "N"
-printf '  %s\n' "$(console.repeat "-" 33)"
-local name cap_size cap_ref maxn
+local name cap_size cap_ref maxn p1 p2 p3 rule
+_providers_pad 14 "PROVIDER" p1
+_providers_pad 10 "SIZE" p2
+_providers_pad 8 "REF" p3
+printf -v rule '%*s' 33 ''
+rule="${rule// /-}"
+printf '  %s%s%s%s\n' "$p1" "$p2" "$p3" "N"
+printf '  %s\n' "$rule"
 while IFS= read -r name;do
 [[ -z $name ]]&&continue
 cap_size="$(provider.cap "$name" size)"||cap_size="-"
 cap_ref="$(provider.cap "$name" ref)"||cap_ref="-"
 maxn="$(provider.cap "$name" n)"||maxn="-"
-printf '  %s%s%s%s\n' \
-"$(_providers_pad 14 "$name")" "$(_providers_pad 10 "$cap_size")" \
-"$(_providers_pad 8 "$cap_ref")" "n=$maxn"
+_providers_pad 14 "$name" p1
+_providers_pad 10 "$cap_size" p2
+_providers_pad 8 "$cap_ref" p3
+printf '  %s%s%s%s\n' "$p1" "$p2" "$p3" "n=$maxn"
 done < <(provider.list)
 printf '  %s\n' "SIZE: any=原样直传 / star=星号分隔 / fixed=就近映射 / aspect=宽高比 / none=忽略"
 printf '  %s\n' "REF:  none=不支持 / one=单张 / multi=多张；N=单次最大张数"
@@ -2347,26 +2482,32 @@ printf '\n可用\n'
 if ((${#usable[@]}==0));then
 printf '  （没有可用的 provider）\n'
 else
-printf '  %s%s%s%s\n' "$(_providers_pad 14 "PROVIDER")" "$(_providers_pad 24 "LABEL")" \
-"$(_providers_pad 6 "FREE")" "DEFAULT MODEL"
-printf '  %s\n' "$(console.repeat "-" 57)"
-local free
+local free p1 p2 p3 label rule
+_providers_pad 14 "PROVIDER" p1
+_providers_pad 24 "LABEL" p2
+_providers_pad 6 "FREE" p3
+printf -v rule '%*s' 57 ''
+rule="${rule// /-}"
+printf '  %s%s%s%s\n' "$p1" "$p2" "$p3" "DEFAULT MODEL"
+printf '  %s\n' "$rule"
 for name in "${usable[@]}";do
 free="付费"
 [[ ${PROV_FREE[$name]} == true ]]&&free="免费"
-printf '  %s%s%s%s\n' \
-"$(_providers_pad 14 "$name")" \
-"$(_providers_pad 24 "$(provider.label "$name")")" \
-"$(_providers_pad 6 "$free")" \
-"$(provider.default_model "$name")"
+label="$(provider.label "$name")"
+_providers_pad 14 "$name" p1
+_providers_pad 24 "$label" p2
+_providers_pad 6 "$free" p3
+printf '  %s%s%s%s\n' "$p1" "$p2" "$p3" "$(provider.default_model "$name")"
 done
 fi
 printf '\n不可用\n'
 if ((${#blocked[@]}==0));then
 printf '  （无）\n'
 else
+local pname
 for name in "${blocked[@]}";do
-printf '  %s%s\n' "$(_providers_pad 14 "$name")" \
+_providers_pad 14 "$name" pname
+printf '  %s%s\n' "$pname" \
 "$(provider.probe_reason "${status[$name]}" "${detail[$name]}")"
 done
 fi
@@ -2410,7 +2551,9 @@ args.init "查看提供商与可用模型"
 args.add_options "arg" "provider" "指定 provider 时列出其全部模型"
 args.add_options "live" "" "强制走活的模型列表 API（维护者/CI 用，仅输出模型行）"
 args.process "$@"
-local -n pos="$(args.args)"
+local _n
+args.args _n
+local -n pos="$_n"
 local name live=false
 args.has "--live"&&live=true
 [[ $live == true ]]||registry.ensure||true

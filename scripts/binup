@@ -94,19 +94,13 @@ ansi.disable.color
 ansi.disable.style
 }
 ansi.enable
-string.base64.encode(){ base64 -w 0 "$1" 2>/dev/null||base64 "$1" 2>/dev/null;}
-string.base64.decode(){ base64 -d 2>/dev/null||base64 -D 2>/dev/null;}
-string.escape.regex(){ printf '%s' "${1:-}"|sed 's/[].[\\^$*+?{}()|]/\\&/g; s/\//\\\//g';}
-string.escape.sed(){ printf '%s' "${1:-}"|sed 's/\\/\\\\/g; s/&/\\&/g; s/|/\\|/g';}
-string.trim(){
-local s="${1#"${1%%[![:space:]]*}"}"
-echo "${s%"${s##*[![:space:]]}"}"
+output.write(){
+[[ -n ${1:-} ]]||{
+printf "${3:-%s}" "$2"
+return 0
 }
-string.int.check(){ [[ $1 =~ ^-?[0-9]+$ ]];}
-string.natural.check(){ [[ $1 =~ ^[1-9][0-9]*$ ]];}
-string.float.check(){ [[ $1 =~ ^-?[0-9]+\.[0-9]+$ ]];}
-string.is_ascii(){ [[ $1 != *[![:ascii:]]* ]];}
-string.has_ansi(){ [[ $1 == *$'\x1b'* ]];}
+printf -v "$1" '%s' "$2"
+}
 console.stdout(){ printf "%s\n" "$*";}
 console.stderr(){ printf "%s\n" "$*" >&2;}
 console.repeat(){
@@ -124,31 +118,24 @@ done
 printf "%s" "$result"
 fi
 }
-console.align(){
-local padding=$(($1-$(console.display_width "$2")))
-((padding>0))&&printf "%s%${padding}s%s\n" "$2" "" "${*:3}"||printf "%s%s\n" "$2" "${*:3}"
-}
-console.indent(){ console.align $(($1*2)) "" "${*:2}";}
-console.ansi_width(){
-local width=0 i=0 len=${#1} flag=0
+_console.ansi_width(){
+local width=0 i=0 len=${#1} flag=0 char
 while ((i<len));do
-local char="${1:$((i++)):1}"
+char="${1:$((i++)):1}"
 ((flag))&&{
 [[ $char =~ [a-zA-Z] ]]&&flag=0
 continue
 }
 [[ $char == $'\x1b' ]]&&flag=1&&continue
-((width++))
+((width+=1))
 done
-echo "$width"
+_CONSOLE_WIDTH=$width
 }
-console.mixed_width(){
-local width=0 flag=0 i=0
-local hex_bytes=$(printf "%s" "$1"|od -An -tx1 -v|tr -d ' \n')
-local len=${#hex_bytes}
+_console.mixed_width(){
+local LC_ALL=C
+local width=0 flag=0 i=0 num s="$1" len=${#1}
 while ((i<len));do
-local num=$((0x${hex_bytes:i:2}))
-i=$((i+2))
+printf -v num '%d' "'${s:i++:1}"
 ((flag))&&{
 (((num >= 0x41 && num <= 0x5A)||(num >= 0x61 && num <= 0x7A)))&&flag=0
 continue
@@ -158,34 +145,48 @@ flag=1
 continue
 }
 ((num<=0x7F))&&{
-((width++))
+((width+=1))
 continue
 }
 ((num>=0xC2&&num<=0xDF))&&{
-((width++))
-i=$((i+2))
+((width+=1))
+i=$((i+1))
 continue
 }
 ((num>=0xE0&&num<=0xEF))&&{
 ((width+=2))
-i=$((i+4))
+i=$((i+2))
 continue
 }
 ((num>=0xF0&&num<=0xF7))&&{
 ((width+=2))
-i=$((i+6))
+i=$((i+3))
 }
 done
-echo "$width"
+_CONSOLE_WIDTH=$width
+}
+_console.display_width(){
+local s="${1:-}"
+[[ $s ]]||{
+_CONSOLE_WIDTH=0
+return 0
+}
+[[ $s == *[![:ascii:]]* ]]&&{
+_console.mixed_width "$s"
+return 0
+}
+[[ $s == *$'\x1b'* ]]&&_console.ansi_width "$s"||_CONSOLE_WIDTH=${#s}
 }
 console.display_width(){
-[[ $1 ]]||{
-echo "0"
-return
+_console.display_width "${1:-}"
+output.write "${2:-}" "$_CONSOLE_WIDTH" '%s\n'
 }
-! string.is_ascii "$1"&&console.mixed_width "$1"&&return
-string.has_ansi "$1"&&console.ansi_width "$1"||echo "${#1}"
+console.align(){
+_console.display_width "$2"
+local padding=$(($1-_CONSOLE_WIDTH))
+((padding>0))&&printf "%s%${padding}s%s\n" "$2" "" "${*:3}"||printf "%s%s\n" "$2" "${*:3}"
 }
+console.indent(){ console.align $(($1*2)) "" "${*:2}";}
 : "${_LOG_USE_EXTRA:=false}"
 : "${_LOG_LEVEL:=INFO}"
 declare -gA _LOG_LEVEL_MAP=(
@@ -255,18 +256,6 @@ seen["k$elem"]=1
 done
 return 1
 }
-map.len(){
-local -n ref="$1"
-echo "${#ref[@]}"
-}
-map.contains(){
-local -n ref="$1"
-[[ -v "ref[$2]" ]]
-}
-map.get(){
-local -n ref="$1"
-[[ -v "ref[$2]" ]]&&echo "${ref[$2]}"||return 1
-}
 _USAGE_SCRIPT_FILENAME=${0##*/}
 _USAGE_SCRIPT_NAME=${SCRIPT_NAME:-$_USAGE_SCRIPT_FILENAME}
 _USAGE_SCRIPT_DESC=""
@@ -314,15 +303,16 @@ local -n _examples_ref=$3
 local -n _notices_ref=$4
 local -n _cmd_ref="_ARGS_CURRENT_SUBCOMMAND"
 local -n _cmd_desc_ref="_ARGS_SUBCOMMANDS_DESC"
+local _a=${#_cmd_desc_ref[@]} _b=${#_opts_ref[@]} _c=${#_args_ref[@]} _d=${#_examples_ref[@]} _e=${#_notices_ref[@]}
 echo ""
 usage.title
 echo ""
-usage.usage $(($(map.len _cmd_desc_ref)>0)) $(($(map.len _opts_ref)>0)) $(($(map.len _args_ref)>0))
-[[ -z $_cmd_ref ]]&&[[ $(map.len _cmd_desc_ref) -gt 0 ]]&&usage.section "Commands"&&usage.section.items _cmd_desc_ref
-[[ $(map.len _opts_ref) -gt 0 ]]&&usage.section "Options"&&usage.section.items _opts_ref
-[[ $(map.len _args_ref) -gt 0 ]]&&usage.section "Arguments"&&usage.section.items _args_ref
-[[ $(map.len _examples_ref) -gt 0 ]]&&usage.section "Examples"&&usage.section.items _examples_ref
-[[ $(map.len _notices_ref) -gt 0 ]]&&usage.section "Notices"&&usage.section.items _notices_ref
+usage.usage $((_a>0)) $((_b>0)) $((_c>0))
+[[ -z $_cmd_ref && $_a -gt 0 ]]&&usage.section "Commands"&&usage.section.items _cmd_desc_ref
+[[ $_b -gt 0 ]]&&usage.section "Options"&&usage.section.items _opts_ref
+[[ $_c -gt 0 ]]&&usage.section "Arguments"&&usage.section.items _args_ref
+[[ $_d -gt 0 ]]&&usage.section "Examples"&&usage.section.items _examples_ref
+[[ $_e -gt 0 ]]&&usage.section "Notices"&&usage.section.items _notices_ref
 [[ -z $_cmd_ref ]]&&usage.footer||true
 }
 usage.version(){ console.stdout "$BRIGHT_CYAN$_USAGE_SCRIPT_NAME$NC version $BRIGHT_GREEN${VERSION:-null}$NC";}
@@ -376,13 +366,29 @@ args.add_subcommand(){
 _ARGS_SUBCOMMANDS["$1"]="$3"
 _ARGS_SUBCOMMANDS_DESC["$1"]="$2"
 }
+args.add_subcommand_from(){
+args.add_subcommand "$2" "$3" "@lazy:$1:$4"
+}
+args.add_subcommand_exec(){
+args.add_subcommand "$1" "$2" "@exec:$3"
+}
 args.dispatch(){
 local cmd="${1:-}"
 [[ -v "_ARGS_SUBCOMMANDS[$cmd]" ]]&&{
-local handler="${_ARGS_SUBCOMMANDS[$cmd]}"
+local handler="${_ARGS_SUBCOMMANDS[$cmd]}" module fn
 _ARGS_CURRENT_SUBCOMMAND="$cmd"
 shift
-"$handler" "$@"
+case "$handler" in
+@lazy:*)handler="${handler#@lazy:}"
+module="${handler%%:*}"
+fn="${handler#*:}"
+import "$module"||exit 1
+"$fn" "$@"
+;;
+@exec:*)exec "${handler#@exec:}" "$@"
+;;
+*)"$handler" "$@"
+esac
 exit $?
 }
 return 1
@@ -446,8 +452,8 @@ local -a _ARGS_TEMP_ARGS=("${_ARGS_ARGS[@]}")
 for value in "${_ARGS_OPT_ARGS[@]}";do
 unset "_ARGS_TEMP_ARGS[$value]"
 done
-declare -ga _ARGS_FINAL_ARGS=("${_ARGS_TEMP_ARGS[@]}")
-[[ $(map.len _ARGS_HELP_ARGS) -eq 0 ]]&&[[ $(array.len _ARGS_FINAL_ARGS) -gt 0 ]]&&log.error "invalid positional arguments"&&return 1||true
+_ARGS_FINAL_ARGS=("${_ARGS_TEMP_ARGS[@]}")
+[[ ${#_ARGS_HELP_ARGS[@]} -eq 0 && ${#_ARGS_FINAL_ARGS[@]} -gt 0 ]]&&log.error "invalid positional arguments"&&return 1||true
 }
 args.has(){
 for o in "$@";do
@@ -456,20 +462,45 @@ done
 return 1
 }
 args.get(){
+declare -p _ARGS_OPT_ARGS &>/dev/null||return 1
+local i
 for o in "$@";do
-i=$(args.opt.arg_index "$o")
-if [[ $i ]];then
+i="${_ARGS_OPT_ARGS[$o]:-}"
+[[ $i ]]||continue
 args.arg "$i"
 return 0
-fi
 done
 return 1
 }
-args.args(){ echo "_ARGS_FINAL_ARGS";}
+args.get.into(){
+local _d="${1:-}" _i _o
+[[ -n $_d ]]||return 1
+shift
+declare -p _ARGS_OPT_ARGS &>/dev/null||return 1
+for _o in "$@";do
+_i="${_ARGS_OPT_ARGS[$_o]:-}"
+[[ $_i ]]||continue
+output.write "$_d" "${_ARGS_ARGS[$_i]}"
+return
+done
+return 1
+}
+args.args(){ output.write "${1:-}" _ARGS_FINAL_ARGS '%s\n';}
 args.arg(){ array.get _ARGS_ARGS "$1";}
-args.opt.arg_index(){ echo "${_ARGS_OPT_ARGS[$1]:-}";}
 args.show_help(){
 usage.show _ARGS_HELP_OPTIONS _ARGS_HELP_ARGS _ARGS_HELP_EXAMPLES _ARGS_HELP_NOTICES
+}
+map.len(){
+local -n ref="$1"
+echo "${#ref[@]}"
+}
+map.contains(){
+local -n ref="$1"
+[[ -v "ref[$2]" ]]
+}
+map.get(){
+local -n ref="$1"
+[[ -v "ref[$2]" ]]&&echo "${ref[$2]}"||return 1
 }
 : "${XDG_CONFIG_HOME:=$HOME/.config}"
 : "${XDG_DATA_HOME:=$HOME/.local/share}"
@@ -477,27 +508,28 @@ usage.show _ARGS_HELP_OPTIONS _ARGS_HELP_ARGS _ARGS_HELP_EXAMPLES _ARGS_HELP_NOT
 : "${XDG_CACHE_HOME:=$HOME/.cache}"
 : "${SCRIPT_NAME:=}"
 path.script_name(){
-echo "${SCRIPT_NAME,,}"
+output.write "${1:-}" "${SCRIPT_NAME,,}" '%s\n'
 }
 path.config_dir(){
-: "${SCRIPT_CONFIG_DIR:=$XDG_CONFIG_HOME/$(path.script_name)}"
-echo "$SCRIPT_CONFIG_DIR"
+: "${SCRIPT_CONFIG_DIR:=$XDG_CONFIG_HOME/${SCRIPT_NAME,,}}"
+output.write "${1:-}" "$SCRIPT_CONFIG_DIR" '%s\n'
 }
 path.data_dir(){
-: "${SCRIPT_DATA_DIR:=$XDG_DATA_HOME/$(path.script_name)}"
-echo "$SCRIPT_DATA_DIR"
+: "${SCRIPT_DATA_DIR:=$XDG_DATA_HOME/${SCRIPT_NAME,,}}"
+output.write "${1:-}" "$SCRIPT_DATA_DIR" '%s\n'
 }
 path.state_dir(){
-: "${SCRIPT_STATE_DIR:=$XDG_STATE_HOME/$(path.script_name)}"
-echo "$SCRIPT_STATE_DIR"
+: "${SCRIPT_STATE_DIR:=$XDG_STATE_HOME/${SCRIPT_NAME,,}}"
+output.write "${1:-}" "$SCRIPT_STATE_DIR" '%s\n'
 }
 path.cache_dir(){
-: "${SCRIPT_CACHE_DIR:=$XDG_CACHE_HOME/$(path.script_name)}"
-echo "$SCRIPT_CACHE_DIR"
+: "${SCRIPT_CACHE_DIR:=$XDG_CACHE_HOME/${SCRIPT_NAME,,}}"
+output.write "${1:-}" "$SCRIPT_CACHE_DIR" '%s\n'
 }
 path.log_dir(){
-: "${SCRIPT_LOG_DIR:=$(path.state_dir)/logs}"
-echo "$SCRIPT_LOG_DIR"
+: "${SCRIPT_STATE_DIR:=$XDG_STATE_HOME/${SCRIPT_NAME,,}}"
+: "${SCRIPT_LOG_DIR:=$SCRIPT_STATE_DIR/logs}"
+output.write "${1:-}" "$SCRIPT_LOG_DIR" '%s\n'
 }
 declare -ga _CONFIG_REGISTERED=()
 declare -gA _CONFIG_ARRAY_REGISTERED=()
@@ -506,14 +538,29 @@ declare -gA _CONFIG_VALUES=()
 declare -gA _CONFIG_TYPES=()
 declare -gA _CONFIG_DESCS=()
 declare -gi _CONFIG_STRICT_MODE=1
-config.path(){
-[[ -n ${_CONFIG_PATH+x} ]]&&echo "$_CONFIG_PATH"&&return 0
+_CONFIG_PATH_RESOLVED=""
+_config.resolve_path(){
+[[ -n ${_CONFIG_PATH:-} ]]&&{
+_CONFIG_PATH_RESOLVED="$_CONFIG_PATH"
+return 0
+}
 local _f="config.toml"
-[[ -f $_f ]]&&echo "$_f"&&return 0
-_f="$(path.config_dir)/config.toml"
-[[ -f $_f ]]&&echo "$_f"&&return 0
+[[ -f $_f ]]&&{
+_CONFIG_PATH_RESOLVED="$_f"
+return 0
+}
+path.config_dir _f||return 1
+_f="$_f/config.toml"
+[[ -f $_f ]]&&{
+_CONFIG_PATH_RESOLVED="$_f"
+return 0
+}
 log.error "config file not found: $_f"
 return 1
+}
+config.path(){
+_config.resolve_path||return 1
+output.write "${1:-}" "$_CONFIG_PATH_RESOLVED" '%s\n'
 }
 config.register(){
 array.contains _CONFIG_REGISTERED "$1"&&log.warn "key $1 defined more than once"||_CONFIG_REGISTERED+=("$1")
@@ -528,8 +575,11 @@ unset '_CONFIG_REGISTERED[-1]'
 }
 config.loose(){ _CONFIG_STRICT_MODE=0;}
 config.load(){
-local _f="${1:-$(config.path)}" _in_arr=false _table=""
-[[ -z $_f ]]&&return 1
+local _f="${1:-}" _in_arr=false _table=""
+if [[ -z $_f ]];then
+_config.resolve_path||return 1
+_f="$_CONFIG_PATH_RESOLVED"
+fi
 while IFS= read -r line||[[ -n $line ]];do
 [[ $line =~ ^[[:space:]]*$ ]]&&continue
 [[ $line =~ ^[[:space:]]*# ]]&&continue
@@ -554,7 +604,7 @@ done <"$_f"
 }
 config.keys(){ printf "%s\n" "${_CONFIG_REGISTERED[@]}";}
 config.has(){ [[ -v "_CONFIG_VALUES[$1]" ]];}
-config.get(){ [[ -v "_CONFIG_VALUES[$1]" ]]&&echo "${_CONFIG_VALUES[$1]}"||return 1;}
+config.get(){ [[ -v "_CONFIG_VALUES[$1]" ]]&&output.write "${2:-}" "${_CONFIG_VALUES[$1]}" '%s\n'||return 1;}
 config.set(){
 ! array.contains "_CONFIG_REGISTERED" "$1"&&{
 log.error "unregistered config key: $1"
@@ -574,7 +624,7 @@ seen["${part%%.*}"]=1
 done
 printf "%s\n" "${!seen[@]}"
 }
-config.array.items(){ [[ -v "_CONFIG_ARRAY_ITEMS[$1]" ]]&&echo "${_CONFIG_ARRAY_ITEMS[$1]}";}
+config.array.items(){ [[ -v "_CONFIG_ARRAY_ITEMS[$1]" ]]&&output.write "${2:-}" "${_CONFIG_ARRAY_ITEMS[$1]}" '%s\n';}
 _config.list.contains(){
 local -n _ref="$1"
 local -a _t=()
@@ -586,7 +636,7 @@ map.contains _CONFIG_ARRAY_REGISTERED "$1"||return 1
 (($#>=2))&&_config.list.contains _CONFIG_ARRAY_ITEMS "$1" "$2"||(($#<2))||return 1
 (($#>=3))&&_config.list.contains _CONFIG_ARRAY_REGISTERED "$1" "$3"||(($#<3))||return 1
 }
-config.array.get(){ [[ -v "_CONFIG_VALUES["$1.$2.$3"]" ]]&&echo "${_CONFIG_VALUES["$1.$2.$3"]}"||return 1;}
+config.array.get(){ [[ -v "_CONFIG_VALUES["$1.$2.$3"]" ]]&&output.write "${4:-}" "${_CONFIG_VALUES["$1.$2.$3"]}" '%s\n'||return 1;}
 config.array.add(){
 _config.list.contains _CONFIG_ARRAY_ITEMS "$1" "$2"&&return 0
 _CONFIG_ARRAY_ITEMS["$1"]+=" $2"
@@ -641,42 +691,37 @@ i686|i386|i586)echo "i386";;
 *)echo "$arch"
 esac
 }
-fs.file.exists(){ [[ -f $1 ]];}
-fs.dir.exists(){ [[ -d $1 ]];}
-fs.write(){
-local _f="$1"
-mkdir -p "$(dirname "$1")"
-shift
-(($#>0))&&printf "%s\n" "$@" >"$_f"||: >"$_f"
+string.base64.encode(){ base64 -w 0 "$1" 2>/dev/null||base64 "$1" 2>/dev/null;}
+string.base64.decode(){ base64 -d 2>/dev/null||base64 -D 2>/dev/null;}
+string.escape.regex(){
+local _s="${1:-}" _o="" _c _i
+for ((_i=0; _i<${#_s}; _i++));do
+_c="${_s:_i:1}"
+case "$_c" in
+']'|'.'|'['|\\|'^'|'$'|'*'|'+'|'?'|'{'|'}'|'('|')'|'|'|'/')_o+="\\$_c";;
+*)_o+="$_c"
+esac
+done
+output.write "${2:-}" "$_o"
 }
-fs.find(){ local _n=$(awk -v s="${3:-1}" -v p="$2" 'NR>=s && $0~p{print NR; exit}' "$1" 2>/dev/null)&&[[ $_n ]]&&echo "$_n"||return 1;}
-fs.replace(){
-local _repl=$(string.escape.sed "$3")
-[[ -n ${4:-} ]]&&sed -i "$4,/$2/{/$2/{s|.*|$_repl|}}" "$1"||sed -i "/$2/{s|.*|$_repl|}" "$1"
+string.escape.sed(){
+local _s="${1:-}" _o="" _c _i
+for ((_i=0; _i<${#_s}; _i++));do
+_c="${_s:_i:1}"
+case "$_c" in
+\\|'&'|'|')_o+="\\$_c";;
+*)_o+="$_c"
+esac
+done
+output.write "${2:-}" "$_o"
 }
-fs.insert(){ sed -i "/$2/a\\$3" "$1" 2>/dev/null;}
-fs.rmline(){ [[ -n $4 ]]&&sed -i "$4,/$2/{/$2/d}" "$1" 2>/dev/null||sed -i "/$2/d" "$1" 2>/dev/null;}
-fs.cleanup(){ ls -t "$1"* 2>/dev/null|tail -n +$((${2:-3}+1))|xargs -r rm -f;}
-fs.mktemp(){ mktemp "$@" 2>/dev/null||{
-echo "fs.mktemp: failed to create temp file" >&2
-return 1
-};}
-fs.file.extract(){
-local path=$(realpath "$1") base=$(basename "$1")
-(builtin cd "$2" >/dev/null||return 1
-case "${base,,}" in
-*.zip|*.war|*.jar|*.ear|*.sublime-package|*.ipa|*.ipsw|*.xpi|*.apk|*.aar|*.whl|*.vsix|*.crx|*.pk3|*.pk4)unzip -q "$path";;
-*.tar.gz|*.tgz)tar -zxf "$path";;
-*.tar.bz2|*.tbz|*.tbz2|*.tar.bz)tar -jxf "$path";;
-*.tar.xz|*.txz)tar -xJf "$path";;
-*.tar)tar -xf "$path";;
-*.gz)gzip -dc "$path" >"${base%.gz}";;
-*.bz2)bzip2 -dc "$path" >"${base%.bz2}";;
-*.xz)xz -dc "$path" >"${base%.xz}";;
-*)chmod +x "$path"
-cp "$path" "${base%%.*}"
-esac)
+string.trim(){
+local _s="${1#"${1%%[![:space:]]*}"}"
+output.write "${2:-}" "${_s%"${_s##*[![:space:]]}"}"
 }
+string.int.check(){ [[ $1 =~ ^-?[0-9]+$ ]];}
+string.natural.check(){ [[ $1 =~ ^[1-9][0-9]*$ ]];}
+string.float.check(){ [[ $1 =~ ^-?[0-9]+\.[0-9]+$ ]];}
 declare -g _JSON_BIN
 _JSON_BIN="$(command -v jq 2>/dev/null||true)"
 json.available(){ [[ -n $_JSON_BIN ]];}
@@ -766,10 +811,14 @@ local -r content_type="$4"
 local curl_cmd
 requests.request.build curl_cmd "$method" "$url" "$body" "$content_type"||return 1
 local temp_body
-temp_body="$(fs.mktemp)"||return 1
+temp_body="$(mktemp 2>/dev/null)"||{
+log.error "failed to create temp file"
+return 1
+}
 local temp_headers
-temp_headers="$(fs.mktemp)"||{
+temp_headers="$(mktemp 2>/dev/null)"||{
 rm -f "$temp_body"
+log.error "failed to create temp file"
 return 1
 }
 local status_code curl_exit=0
@@ -813,7 +862,7 @@ if [[ -n $failed_expected ]];then
 failed_actual=$(stat -c%s "$part" 2>/dev/null)||failed_actual=0
 if ((failed_actual>failed_expected));then
 rm -f "$part"
-log.warn "残留分片($failed_actual) 大于资源($failed_expected)，已丢弃：$target"
+log.warn "partial download ($failed_actual) exceeds expected resource ($failed_expected), discarded: $target"
 fi
 fi
 return 1
@@ -826,7 +875,7 @@ if [[ -n $expected && $actual != "$expected" ]];then
 if ((actual>expected));then
 rm -f "$part"
 fi
-log.error "下载大小不符：实际 $actual，预期 $expected（$url）"
+log.error "download size mismatch: actual $actual, expected $expected ($url)"
 return 1
 fi
 mv -f "$part" "$target"
@@ -965,10 +1014,16 @@ fi
 DEFAULT_REGISTRY_TTL=24
 resolve_config_file(){
 local config_file
-config_file="$(config.path)"||return 1
+config.path config_file||return 1
 readlink -f "$config_file"
 }
-get_package_property(){ config.array.get "packages" "$1" "$2"||true;}
+get_package_property(){
+[[ -n ${3:-} ]]||{
+config.array.get "packages" "$1" "$2"||true
+return
+}
+config.array.get "packages" "$1" "$2" "$3"||printf -v "$3" '%s' ''
+}
 declare -ga _DEFAULT_REGISTERED_PACKAGES=()
 declare -g _DEFAULT_PACKAGES_LOADED=false
 package_reset_cache(){
@@ -986,7 +1041,9 @@ package_name_is_valid(){ [[ $1 =~ ^[A-Za-z0-9_-]+$ ]];}
 _load_registered_packages(){
 [[ $_DEFAULT_PACKAGES_LOADED == true ]]&&return 0
 local -a all=()
-read -ra all <<<"$(config.array.items "packages")"
+local _v=""
+config.array.items "packages" _v
+read -ra all <<<"$_v"
 local key
 for key in "${all[@]}";do
 package_name_is_valid "$key"||continue
@@ -1005,7 +1062,7 @@ array.contains _DEFAULT_REGISTERED_PACKAGES "$1"
 }
 package_is_enabled(){
 local value
-value="$(get_package_property "$1" "enabled")"
+get_package_property "$1" "enabled" value
 [[ $value != "false" ]]
 }
 list_enabled_packages(){
@@ -1016,26 +1073,45 @@ package_is_enabled "$package"&&printf '%s\n' "$package"
 done < <(get_default_registered_packages)
 return 0
 }
-build_filename(){ printf '%s' "$1-$2${3:+.$3}";}
-cache.dir(){
+build_filename(){
+local _s="$1-$2${3:+.$3}"
+output.write "${4:-}" "$_s"
+}
+_CACHE_DIR=""
+_CACHE_PATH=""
+_CACHE_KEY=""
+_cache.resolve_dir(){
 local dir
-dir="$(path.cache_dir)"||return 1
+path.cache_dir dir||return 1
 [[ -n ${1:-} ]]&&dir="$dir/$1"
-mkdir -p "$dir" 2>/dev/null||return 1
-printf '%s' "$dir"
+[[ -d $dir ]]||mkdir -p "$dir" 2>/dev/null||return 1
+_CACHE_DIR="$dir"
+}
+_cache.resolve_path(){
+local key="${2:-}"
+[[ $key != */* && $key != *..* ]]||return 1
+_cache.resolve_dir "${1:-default}"||return 1
+_CACHE_PATH="$_CACHE_DIR/$key"
+}
+cache.dir(){
+_cache.resolve_dir "${1:-}"||return 1
+output.write "${2:-}" "$_CACHE_DIR"
 }
 cache.key(){
+local s r n
 if command -v sha256sum >/dev/null 2>&1;then
-printf '%s\0' "$@"|sha256sum|cut -c1-40
+s="$(printf '%s\0' "$@"|sha256sum)"
+_CACHE_KEY="${s:0:40}"
 else
-printf '%s\0' "$@"|cksum|tr -s ' ' '-'
+s="$(printf '%s\0' "$@"|cksum)"
+read -r r n <<<"$s"
+_CACHE_KEY="$r-$n"
 fi
+printf '%s' "$_CACHE_KEY"
 }
 cache.path(){
-local dir key="${2:-}"
-[[ $key != */* && $key != *..* ]]||return 1
-dir="$(cache.dir "${1:-default}")"||return 1
-printf '%s/%s' "$dir" "$key"
+_cache.resolve_path "$1" "$2"||return 1
+output.write "${3:-}" "$_CACHE_PATH"
 }
 cache.fresh(){
 local file="$1" ttl="${2:-0}" mtime
@@ -1043,12 +1119,13 @@ local file="$1" ttl="${2:-0}" mtime
 [[ $ttl =~ ^[0-9]+$ ]]||return 1
 ((ttl>0))||return 1
 mtime=$(stat -c %Y "$file" 2>/dev/null)||mtime=$(stat -f %m "$file" 2>/dev/null)||return 1
-(($(date +%s)-mtime<ttl))
+local now
+printf -v now '%(%s)T' -1
+((now-mtime<ttl))
 }
 cache.put(){
-local f tmp
-f="$(cache.path "$1" "$2")"||return 1
-tmp="$f.$$"
+_cache.resolve_path "$1" "$2"||return 1
+local f="$_CACHE_PATH" tmp="$_CACHE_PATH.$$"
 printf '%s' "${3:-}" >"$tmp" 2>/dev/null||{
 rm -f "$tmp"
 return 1
@@ -1059,21 +1136,26 @@ return 1
 }
 }
 cache.get(){
-local f
-f="$(cache.path "$1" "$2")"||return 1
-cache.fresh "$f" "${3:-0}"||return 1
-cat "$f"
+_cache.resolve_path "$1" "$2"||return 1
+local _f="$_CACHE_PATH" _c=""
+cache.fresh "$_f" "${3:-0}"||return 1
+[[ -r $_f ]]||return 1
+IFS= read -r -d '' _c <"$_f"||[[ -n $_c || ! -s $_f ]]||return 1
+output.write "${4:-}" "$_c"
 }
 cache.clear(){
-local dir
-dir="$(cache.dir "${1:-}")"||return 1
-rm -rf "$dir"
+_cache.resolve_dir "${1:-}"||return 1
+rm -rf "$_CACHE_DIR"
 }
-requests.cache.path(){ cache.path http "$(cache.key "$1")";}
+requests.cache.path(){
+cache.key "$1" >/dev/null||return 1
+cache.path http "$_CACHE_KEY" >/dev/null||return 1
+output.write "${2:-}" "$_CACHE_PATH"
+}
 requests.cache.fresh(){ cache.fresh "$1" "${2:-0}";}
 requests.cache.fetch(){
 local url="$1" cache meta tmp response code etag="" modified=""
-cache=$(requests.cache.path "$url")||return 1
+requests.cache.path "$url" cache||return 1
 meta="$cache.meta"
 tmp="$cache.tmp"
 if [[ -f $cache && -f $meta ]];then
@@ -1105,7 +1187,7 @@ return 0
 }
 requests.cache.ensure(){
 local url="$1" cache
-cache=$(requests.cache.path "$url")||return 1
+requests.cache.path "$url" cache||return 1
 requests.cache.fresh "$cache" "${2:-0}"&&return 0
 requests.cache.fetch "$url"&&return 0
 [[ -f $cache ]]&&log.warn "requests.cache: origin fetch failed, falling back to stale cache ($url)"&&return 0
@@ -1203,12 +1285,13 @@ declare -ga REGISTRY_FIELDS=(repo version_type file_pattern file_extension binar
 declare -gA _REGISTRY_ENTRIES=()
 declare -g _REGISTRY_DUMP_URL=""
 registry_source(){
-local url="${BINUP_REGISTRY_URL:-$(config.get registry_url)}"
+local url="${BINUP_REGISTRY_URL:-}"
+[[ -n $url ]]||config.get registry_url url||url=""
 github.url.insteadof "$url"
 }
 registry_ensure(){
 local url="$1" cache
-cache=$(requests.cache.path "$url")
+requests.cache.path "$url" cache||return 1
 _REGISTRY_DUMP_URL=""
 requests.cache.ensure "$url" "$2"||return 1
 if ! grep -q '^\[packages\.' "$cache" 2>/dev/null;then
@@ -1235,9 +1318,11 @@ registry_load(){
 local url="$1" line
 [[ $_REGISTRY_DUMP_URL == "$url" ]]&&return 0
 _REGISTRY_ENTRIES=()
+local cache
+requests.cache.path "$url" cache||return 1
 while IFS= read -r line;do
 _REGISTRY_ENTRIES["${line%%=*}"]="${line#*=}"
-done < <(_registry_dump "$(requests.cache.path "$url")")
+done < <(_registry_dump "$cache")
 ((${#_REGISTRY_ENTRIES[@]}))||return 1
 _REGISTRY_DUMP_URL="$url"
 }
@@ -1264,12 +1349,14 @@ local v="$1" bad=$'"\'`$\\\n\r'
 [[ $v == *["$bad"]* ]]&&return 1
 return 0
 }
-_CONSOLE_LAYOUT_UNDERLINE=$(console.repeat "=" 20)
+_CONSOLE_LAYOUT_UNDERLINE="===================="
 _CONSOLE_LAYOUT_DEPTH=0
 _CONSOLE_LAYOUT_ITEM_SEEN=1
 console.layout.section(){
+local w
+console.display_width "$1" w
 console.stdout "$1:"
-console.stdout "=${_CONSOLE_LAYOUT_UNDERLINE:0:$(console.display_width "$1")}"
+console.stdout "=${_CONSOLE_LAYOUT_UNDERLINE:0:w}"
 _CONSOLE_LAYOUT_ITEM_SEEN=0
 }
 console.layout.footer(){
@@ -1285,7 +1372,6 @@ console.layout.item.item(){
 console.indent "$_CONSOLE_LAYOUT_DEPTH" "$*"
 _CONSOLE_LAYOUT_ITEM_SEEN=1
 }
-console.layout.item.raw(){ _CONSOLE_LAYOUT_ITEM_SEEN=1;}
 console.layout.item.mid(){
 console.layout.item.item "├─" "$*"
 }
@@ -1293,6 +1379,7 @@ console.layout.item.end(){
 console.layout.item.item "└─" "$*"
 echo ""
 }
+console.layout.item.raw(){ _CONSOLE_LAYOUT_ITEM_SEEN=1;}
 cmd_list(){
 args.init
 args.add_options "all" "a" "包含已禁用的包（默认只列参与更新检查的）"
@@ -1314,7 +1401,7 @@ if ((${#registered_packages[@]}==0));then
 ((disabled_count>0))&&console.layout.footer "全部 $disabled_count 个包都已禁用（\`$_USAGE_SCRIPT_FILENAME list --all\` 查看）"||console.layout.footer "还没有配置任何包（\`$_USAGE_SCRIPT_FILENAME search <关键词>\` 找到后用 \`add <包名>\` 添加）"
 return 0
 fi
-local current_version latest_version file_extension file_path download_time enabled
+local current_version latest_version file_extension file_path download_time enabled filename
 for package in "${registered_packages[@]}";do
 enabled=true
 package_is_enabled "$package"||enabled=false
@@ -1325,10 +1412,11 @@ console.layout.item.title 0 "$POWERLINE_STAR $package [已禁用]"
 console.layout.item.end "状态: $POWERLINE_COG 已禁用，不参与 \`$_USAGE_SCRIPT_FILENAME update\` 检查"
 continue
 fi
-current_version=$(get_package_property "$package" "current_version")
-latest_version=$(get_package_property "$package" "latest_version")
-file_extension=$(get_package_property "$package" "file_extension")
-file_path="$SETTINGS_DOWNLOAD_DIR/$(build_filename "$package" "$current_version" "$file_extension")"
+get_package_property "$package" "current_version" current_version
+get_package_property "$package" "latest_version" latest_version
+get_package_property "$package" "file_extension" file_extension
+build_filename "$package" "$current_version" "$file_extension" filename
+file_path="$SETTINGS_DOWNLOAD_DIR/$filename"
 [[ -n $latest_version ]]||{
 console.layout.item.end "状态: $POWERLINE_WARN 运行 \`$_USAGE_SCRIPT_FILENAME update\` 获取版本信息"
 continue
@@ -1340,7 +1428,7 @@ continue
 }
 download_time=$(stat -c "%.19y" "$file_path" 2>/dev/null||true)
 console.layout.item.mid "当前版本: $current_version"
-console.layout.item.mid "文件: $(basename "$file_path")"
+console.layout.item.mid "文件: ${file_path##*/}"
 console.layout.item.mid "下载时间: $download_time"
 if [[ $current_version == "$latest_version" ]];then
 console.layout.item.end "状态: $POWERLINE_OK 已是最新"
@@ -1353,9 +1441,68 @@ console.layout.footer "另有 $disabled_count 个已禁用的包（\`$_USAGE_SCR
 fi
 return 0
 }
+fs.file.exists(){ [[ -f $1 ]];}
+fs.dir.exists(){ [[ -d $1 ]];}
+fs.write(){
+local _f="$1" _d
+[[ $_f == */* ]]&&{
+_d="${_f%/*}"
+[[ -n $_d ]]||_d="/"
+[[ -d $_d ]]||mkdir -p "$_d"
+}
+shift
+(($#))&&{
+printf "%s\n" "$@" >"$_f"
+return
+}
+: >"$_f"
+}
+fs.find(){
+local _f="$1" _p="$2" _s="${3:-1}" _l _i=0 _r=""
+[[ -f $_f ]]||return 1
+[[ $_s =~ ^[0-9]+$ ]]&&((_s>1))||_s=1
+while IFS= read -r _l||[[ -n $_l ]];do
+((++_i<_s))&&continue
+[[ $_l =~ $_p ]]||continue
+_r=$_i
+break
+done <"$_f"
+[[ $_r ]]||return 1
+output.write "${4:-}" "$_r" '%s\n'
+}
+fs.replace(){
+local _r
+string.escape.sed "$3" _r||return 1
+[[ -n ${4:-} ]]&&sed -i "$4,/$2/{/$2/{s|.*|$_r|}}" "$1"||sed -i "/$2/{s|.*|$_r|}" "$1"
+}
+fs.insert(){ sed -i "/$2/a\\$3" "$1" 2>/dev/null;}
+fs.cleanup(){ ls -t "$1"* 2>/dev/null|tail -n +$((${2:-3}+1))|xargs -r rm -f;}
+fs.mktemp(){ mktemp "$@" 2>/dev/null||{
+echo "fs.mktemp: failed to create temp file" >&2
+return 1
+};}
+fs.file.extract(){
+local path=$(realpath "$1") base=$(basename "$1")
+(builtin cd "$2" >/dev/null||return 1
+case "${base,,}" in
+*.zip|*.war|*.jar|*.ear|*.sublime-package|*.ipa|*.ipsw|*.xpi|*.apk|*.aar|*.whl|*.vsix|*.crx|*.pk3|*.pk4)unzip -q "$path";;
+*.tar.gz|*.tgz)tar -zxf "$path";;
+*.tar.bz2|*.tbz|*.tbz2|*.tar.bz)tar -jxf "$path";;
+*.tar.xz|*.txz)tar -xJf "$path";;
+*.tar)tar -xf "$path";;
+*.gz)gzip -dc "$path" >"${base%.gz}";;
+*.bz2)bzip2 -dc "$path" >"${base%.bz2}";;
+*.xz)xz -dc "$path" >"${base%.xz}";;
+*)chmod +x "$path"
+cp "$path" "${base%%.*}"
+esac)
+}
 config.persist.update(){
-local _f _s _k _v _sec _sec_grep _pat _repl _n
-(($#%2==1))&&_f="${!#}"&&set -- "${@:1:$#-1}"||_f="$(config.path)"
+local _f _s _k _v _sec _sr _pat _repl _h _nx _ky
+(($#%2==1))&&_f="${!#}"&&set -- "${@:1:$#-1}"||{
+_config.resolve_path||return 1
+_f="$_CONFIG_PATH_RESOLVED"
+}
 (($#==2))&&{ _v="$2"&&[[ $1 == *.* ]]&&_s="${1%%.*}" _k="${1#*.}"||_s="" _k="$1"&&config.set "$@"||return $?;}
 (($#==4))&&{ _s="$1.$2" _k="$3" _v="$4"&&config.array.set "$@"||return $?;}
 [[ ! -f $_f ]]&&config.persist.save "$_f"&&return 0
@@ -1363,25 +1510,41 @@ local _f _s _k _v _sec _sec_grep _pat _repl _n
 log.error "config value must not contain quote or newline: $_k"
 return 1
 }
-_sec="${_s:+[$_s]}"
-_sec_grep="$(string.escape.regex "$_sec")"
-_pat="^$_k[[:space:]]*=" _repl="$_k = \"$_v\""
-if [[ -n $_sec ]];then
-_n=$(fs.find "$_f" "^$_sec_grep$")||_n=""
-[[ -n $_n ]]&&fs.find "$_f" "$_pat" "$_n" 1>/dev/null&&fs.replace "$_f" "$_pat" "$_repl" "$_n"&&return 0
-else
-fs.find "$_f" "$_pat" "" 1>/dev/null&&fs.replace "$_f" "$_pat" "$_repl" "$_n"&&return 0||true
-fi
-[[ -n $_n ]]&&{ fs.insert "$_f" "^$_sec_grep$" "$_repl" "0"&&return 0;}||true
-{
-echo ""
-[[ -n $_s ]]&&echo "$_sec"
-echo "$_repl"
-} >>"$_f"
+_sec="${_s:+[$_s]}" _pat="^$_k[[:space:]]*=" _repl="$_k = \"$_v\""
+[[ -n $_sec ]]&&{
+string.escape.regex "$_sec" _sr
+fs.find "$_f" "^$_sr$" "" _h||{
+printf '\n%s\n%s\n' "$_sec" "$_repl" >>"$_f"
+return 0
+}
+fs.find "$_f" '^[[:space:]]*\[' $((_h+1)) _nx||_nx=0
+fs.find "$_f" "$_pat" $((_h+1)) _ky&&{ ((!_nx))||((_ky<_nx));}&&{
+fs.replace "$_f" "$_pat" "$_repl" "$_ky"
+return
+}
+fs.insert "$_f" "^$_sr$" "$_repl"
+return
+}
+fs.find "$_f" '^[[:space:]]*\[' "" _h||_h=0
+fs.find "$_f" "$_pat" "" _ky&&{ ((!_h))||((_ky<_h));}&&{
+fs.replace "$_f" "$_pat" "$_repl" "$_ky"
+return
+}
+((_h))&&{
+local -a _l=()
+mapfile -t _l <"$_f"
+_l=("${_l[@]:0:_h-1}" "$_repl" "${_l[@]:_h-1}")
+printf '%s\n' "${_l[@]}" >"$_f"
+return 0
+}
+printf '\n%s\n' "$_repl" >>"$_f"
 }
 config.persist.remove_section(){
 local _s="${1:-}" _f _tmp
-(($#>=2))&&_f="$2"||_f="$(config.path)"
+(($#>=2))&&_f="$2"||{
+_config.resolve_path||return 0
+_f="$_CONFIG_PATH_RESOLVED"
+}
 [[ -n $_s && -f $_f ]]||return 0
 _tmp="$_f.tmp.$$"
 if awk -v s="[$_s]" '
@@ -1397,9 +1560,13 @@ rm -f "$_tmp"
 return 1
 }
 config.persist.save(){
-local _f="${1:-$(config.path)}" _k _v _s _field _arr _current _last=""
+local _f="${1:-}" _k _v _s _field _arr _current _last=""
 local -a _top=() _other=() _o=()
 local _has_f_k=0 _has_f_a=0
+[[ -n $_f ]]||{
+_config.resolve_path||return 1
+_f="$_CONFIG_PATH_RESOLVED"
+}
 (($#>=2))&&[[ -n $2 ]]&&local -n _filter_keys="$2"&&_has_f_k=1
 (($#>=3))&&[[ -n $3 ]]&&local -n _filter_arrays="$3"&&_has_f_a=1
 for _k in "${!_CONFIG_VALUES[@]}";do
@@ -1415,13 +1582,13 @@ _v="${_CONFIG_VALUES[$_k]}"
 _s="${_k%.*}"
 _field="${_k##*.}"
 _arr="${_s%%.*}"
-if [[ -v "_CONFIG_ARRAY_REGISTERED[$_arr]" ]];then
-[[ ! $_s =~ ^[^.]+\.[^.]+$ ]]&&continue
+[[ -v "_CONFIG_ARRAY_REGISTERED[$_arr]" ]]&&{
+[[ $_s =~ ^[^.]+\.[^.]+$ ]]||continue
 ((_has_f_a))&&{
 [[ -v "_filter_arrays[$_arr]" ]]||continue
 [[ " ${_filter_arrays[$_arr]} " == *" $_field "* ]]||continue
 }
-fi
+}
 _current="[$_s]"
 [[ $_current != "$_last" ]]&&{
 [[ -n $_last || ${#_o[@]} -gt 0 ]]&&_o+=("")
@@ -1448,10 +1615,10 @@ config.persist.update "packages" "$1" "download_url" "$3" "$VERSIONS_FILE"
 _check_package_latest(){
 local package="$1" result_file="$2"
 local repo version_type file_pattern file_extension latest_info latest_version download_url
-repo="$(get_package_property "$package" "repo")"
-version_type="$(get_package_property "$package" "version_type")"
-file_pattern="$(get_package_property "$package" "file_pattern")"
-file_extension="$(get_package_property "$package" "file_extension")"
+get_package_property "$package" "repo" repo
+get_package_property "$package" "version_type" version_type
+get_package_property "$package" "file_pattern" file_pattern
+get_package_property "$package" "file_extension" file_extension
 latest_info="$(_get_latest_version_and_url "$repo" "$version_type" "$file_pattern" "$file_extension")"||{
 printf 'fetch-fail\t\t\n' >"$result_file"
 return 0
@@ -1526,7 +1693,7 @@ console.layout.item.title 1 "$package: 版本信息写入失败"
 ((failed_count++))||true
 continue
 }
-current_version="$(get_package_property "$package" "current_version")"
+get_package_property "$package" "current_version" current_version
 if [[ -z $current_version ]];then
 console.layout.item.title 1 "$package: 未下载 (最新: $latest_version)"
 ((pending_count++))||true
@@ -1582,7 +1749,9 @@ log.error "缺少依赖：curl 或 jq"
 exit 1
 }
 requests.init 2>/dev/null
-local -n target_packages="$(args.args)"
+local _n
+args.args _n
+local -n target_packages="$_n"
 local -a packages_to_upgrade=()
 local package
 if ((${#target_packages[@]}==0));then
@@ -1601,10 +1770,10 @@ local packages_skipped=0 packages_failed=0 packages_updated=0 packages_unknown=0
 local file_extension current_version latest_version download_url filename output_file old_file
 console.layout.section "下载更新"
 for package in "${packages_to_upgrade[@]}";do
-file_extension=$(get_package_property "$package" "file_extension")
-current_version=$(get_package_property "$package" "current_version")
-latest_version=$(get_package_property "$package" "latest_version")
-download_url=$(get_package_property "$package" "download_url")
+get_package_property "$package" "file_extension" file_extension
+get_package_property "$package" "current_version" current_version
+get_package_property "$package" "latest_version" latest_version
+get_package_property "$package" "download_url" download_url
 [[ -n $latest_version ]]||{
 console.layout.item.title 1 "$package: 没有云端信息，请先运行 \`$_USAGE_SCRIPT_FILENAME update\`"
 ((packages_unknown++))||true
@@ -1624,10 +1793,10 @@ else
 continue
 fi
 if [[ -n $current_version ]];then
-old_file=$(build_filename "$package" "$current_version" "$file_extension")
+build_filename "$package" "$current_version" "$file_extension" old_file
 [[ -f "$SETTINGS_DOWNLOAD_DIR/$old_file" ]]&&_backup_file "$package" "$current_version" "$old_file" "$file_extension" >/dev/null
 fi
-filename=$(build_filename "$package" "$latest_version" "$file_extension")
+build_filename "$package" "$latest_version" "$file_extension" filename
 output_file="$SETTINGS_DOWNLOAD_DIR/$filename"
 console.layout.item.item "[下载] $filename"
 if _download_file "$download_url" "$output_file";then
@@ -1653,8 +1822,9 @@ fi
 ((packages_failed==0))
 }
 _get_install_dir(){
-local system_bin="/usr/local/bin" user_bin="$HOME/.local/bin"
-[[ -w $system_bin ]]&&echo "$system_bin"||echo "$user_bin"
+local _d="/usr/local/bin"
+[[ -w $_d ]]||_d="$HOME/.local/bin"
+output.write "${1:-}" "$_d"
 }
 _install_archive(){
 local package="$1" archive_file="$2" filename="$3" binary_name="$4" install_dir="$5" work_dir="$6"
@@ -1679,7 +1849,7 @@ binary_count=${#binary_files[@]}
 if ((binary_count>1))&&[[ -n $binary_name ]];then
 local -a picked=()
 for binary_file in "${binary_files[@]}";do
-[[ $(basename "$binary_file") == "$binary_name" ]]&&picked+=("$binary_file")
+[[ ${binary_file##*/} == "$binary_name" ]]&&picked+=("$binary_file")
 done
 if ((${#picked[@]}>0));then
 binary_files=("${picked[@]}")
@@ -1692,16 +1862,16 @@ return 1
 }
 for binary_file in "${binary_files[@]}";do
 if ((binary_count==1));then
-target_file="$install_dir/${binary_name:-$(basename "$binary_file")}"
+target_file="$install_dir/${binary_name:-${binary_file##*/}}"
 else
-target_file="$install_dir/$(basename "$binary_file")"
+target_file="$install_dir/${binary_file##*/}"
 fi
 console.layout.item.item "[安装] 到 $target_file"
 if cp "$binary_file" "$target_file.tmp" 2>/dev/null&&mv -f "$target_file.tmp" "$target_file" 2>/dev/null;then
 ((installed_count++))||true
 else
 rm -f "$target_file.tmp"
-name="$(basename "$binary_file")"
+name="${binary_file##*/}"
 log.warn "$name: 复制失败"
 failed_packages+=("$name")
 fi
@@ -1717,14 +1887,14 @@ return 0
 _do_install_package(){
 local package="$1"
 local current_version file_extension binary_name filename archive_file install_dir work_dir rc
-current_version=$(get_package_property "$package" "current_version")
+get_package_property "$package" "current_version" current_version
 [[ -n $current_version ]]||{
 console.layout.item.title 1 "$package: 未下载，请先运行 \`$_USAGE_SCRIPT_FILENAME upgrade\`"
 return 1
 }
-file_extension=$(get_package_property "$package" "file_extension")
-binary_name=$(get_package_property "$package" "binary_name")
-filename=$(build_filename "$package" "$current_version" "$file_extension")
+get_package_property "$package" "file_extension" file_extension
+get_package_property "$package" "binary_name" binary_name
+build_filename "$package" "$current_version" "$file_extension" filename
 archive_file="$SETTINGS_DOWNLOAD_DIR/$filename"
 [[ -f $archive_file ]]||{
 console.layout.item.title 1 "$package: 文件不存在: $archive_file"
@@ -1732,7 +1902,7 @@ return 1
 }
 console.layout.item.title 1 "$package: 开始安装 (版本: $current_version)..."
 work_dir=$(fs.mktemp "-d")||return 1
-install_dir=$(_get_install_dir)
+_get_install_dir install_dir
 log.debug "安装目录: $install_dir"
 mkdir -p "$install_dir"
 _install_archive "$package" "$archive_file" "$filename" "$binary_name" "$install_dir" "$work_dir"
@@ -1749,7 +1919,9 @@ args.init
 args.add_options "arg" "待安装的二进制包" "可选：指定需要安装的二进制包名，支持多个包名"
 args.process "$@"
 ensure_download_dir
-local -n target_packages="$(args.args)"
+local _n
+args.args _n
+local -n target_packages="$_n"
 console.layout.section "安装包"
 local success_count=0 fail_count=0 package
 for package in "${target_packages[@]}";do
@@ -1777,10 +1949,12 @@ log.error "缺少依赖：curl 或 jq"
 exit 1
 }
 requests.init 2>/dev/null
-local -n keywords="$(args.args)"
+local _n
+args.args _n
+local -n keywords="$_n"
 local url ttl
 url=$(registry_source)
-ttl="$(config.get registry_ttl)"
+config.get registry_ttl ttl
 [[ $ttl =~ ^[0-9]+$ ]]||ttl="$DEFAULT_REGISTRY_TTL"
 args.has "-r" "--refresh"&&ttl=0
 console.layout.section "搜索包目录"
@@ -1843,14 +2017,16 @@ log.error "缺少依赖：curl 或 jq"
 exit 1
 }
 requests.init 2>/dev/null
-local -n targets="$(args.args)"
+local _n
+args.args _n
+local -n targets="$_n"
 ((${#targets[@]}))||{
 log.error "请指定包名: $_USAGE_SCRIPT_FILENAME add <包名>"
 return 1
 }
 local url ttl
 url=$(registry_source)
-ttl="$(config.get registry_ttl)"
+config.get registry_ttl ttl
 [[ $ttl =~ ^[0-9]+$ ]]||ttl="$DEFAULT_REGISTRY_TTL"
 registry_ensure "$url" "$((ttl*3600))"||return 1
 local config_file
@@ -1945,14 +2121,18 @@ cmd_enable(){
 args.init
 args.add_options "arg" "待启用的包名" "必填：启用后重新参与 update 检查"
 args.process "$@"
-local -n targets="$(args.args)"
+local _n
+args.args _n
+local -n targets="$_n"
 _toggle_packages "true" "启用包" "启用" "${targets[@]}"
 }
 cmd_disable(){
 args.init
 args.add_options "arg" "待禁用的包名" "必填：禁用后 update 不再检查其更新"
 args.process "$@"
-local -n targets="$(args.args)"
+local _n
+args.args _n
+local -n targets="$_n"
 _toggle_packages "false" "禁用包" "禁用" "${targets[@]}"
 }
 cmd_remove(){
@@ -1960,7 +2140,9 @@ args.init
 args.add_options "arg" "待移除的包名" "必填：只删本地配置，不删已安装的二进制"
 args.add_options "purge" "p" "同时删除已下载的归档与备份"
 args.process "$@"
-local -n targets="$(args.args)"
+local _n
+args.args _n
+local -n targets="$_n"
 ((${#targets[@]}))||{
 log.error "请指定包名: $_USAGE_SCRIPT_FILENAME remove <包名>"
 return 1
@@ -2014,7 +2196,10 @@ cmd_edit(){
 args.init
 args.process "$@"
 local config_path
-config_path=$(config.path 2>/dev/null)||config_path="${_CONFIG_PATH:-$(path.config_dir)/config.toml}"
+config.path config_path 2>/dev/null||{
+path.config_dir config_path
+config_path="${_CONFIG_PATH:-$config_path/config.toml}"
+}
 [[ -f $config_path ]]||_create_default_config "$config_path"
 log.debug "配置文件: $config_path"
 "${EDITOR:-vi}" "$config_path"||{
@@ -2043,7 +2228,7 @@ log_level = "info"
 EOF
 }
 VERSION="2.4.0"
-PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")"&&pwd)"
+[[ ${BASH_SOURCE[0]} == */* ]]&&PROJECT_ROOT="${BASH_SOURCE[0]%/*}"||PROJECT_ROOT="."
 _DEFAULT_REGISTRY_URL="https://github.com/uglyboy-tl/bashlet-packages/raw/HEAD/packages/binup/registry.toml"
 init_settings(){
 config.register "download_dir" "downloads" "string" "下载目录"
@@ -2061,12 +2246,14 @@ config.array.register "packages" "latest_version"
 config.array.register "packages" "download_url"
 config.array.register "packages" "enabled" ""
 local main_config
-main_config=$(config.path 2>/dev/null)||main_config=""
+config.path main_config 2>/dev/null||main_config=""
 [[ -n $main_config && -f $main_config ]]&&config.load "$main_config"
-SETTINGS_DOWNLOAD_DIR="$(config.get "download_dir")"
+config.get "download_dir" SETTINGS_DOWNLOAD_DIR
 VERSIONS_FILE="$SETTINGS_DOWNLOAD_DIR/versions.toml"
 config.load "$VERSIONS_FILE" 2>/dev/null||true
-log.setLevel "$(config.get log_level)"
+local _l
+config.get log_level _l
+log.setLevel "$_l"
 }
 ensure_download_dir(){
 mkdir -p "$SETTINGS_DOWNLOAD_DIR"
@@ -2086,9 +2273,9 @@ args.add_subcommand "enable" "启用包（参与 update 检查）" "cmd_enable"
 args.add_subcommand "disable" "禁用包（不参与 update 检查）" "cmd_disable"
 args.add_subcommand "edit" "编辑配置文件" "cmd_edit"
 init_settings
-if [[ $(system.os) != linux ]];then
-log.warn "BinUp 目前只支持 Linux（当前系统：$(system.os)），资产匹配与安装可能失败"
-fi
+local _os
+_os="$(system.os)"
+[[ $_os != linux ]]&&log.warn "BinUp 目前只支持 Linux（当前系统：$_os），资产匹配与安装可能失败"
 args.process "$@"
 args.has "-v" "--version"&&usage.version&&exit 0
 }

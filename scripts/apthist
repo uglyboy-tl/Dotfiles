@@ -94,19 +94,44 @@ ansi.disable.color
 ansi.disable.style
 }
 ansi.enable
+output.write(){
+[[ -n ${1:-} ]]||{
+printf "${3:-%s}" "$2"
+return 0
+}
+printf -v "$1" '%s' "$2"
+}
 string.base64.encode(){ base64 -w 0 "$1" 2>/dev/null||base64 "$1" 2>/dev/null;}
 string.base64.decode(){ base64 -d 2>/dev/null||base64 -D 2>/dev/null;}
-string.escape.regex(){ printf '%s' "${1:-}"|sed 's/[].[\\^$*+?{}()|]/\\&/g; s/\//\\\//g';}
-string.escape.sed(){ printf '%s' "${1:-}"|sed 's/\\/\\\\/g; s/&/\\&/g; s/|/\\|/g';}
+string.escape.regex(){
+local _s="${1:-}" _o="" _c _i
+for ((_i=0; _i<${#_s}; _i++));do
+_c="${_s:_i:1}"
+case "$_c" in
+']'|'.'|'['|\\|'^'|'$'|'*'|'+'|'?'|'{'|'}'|'('|')'|'|'|'/')_o+="\\$_c";;
+*)_o+="$_c"
+esac
+done
+output.write "${2:-}" "$_o"
+}
+string.escape.sed(){
+local _s="${1:-}" _o="" _c _i
+for ((_i=0; _i<${#_s}; _i++));do
+_c="${_s:_i:1}"
+case "$_c" in
+\\|'&'|'|')_o+="\\$_c";;
+*)_o+="$_c"
+esac
+done
+output.write "${2:-}" "$_o"
+}
 string.trim(){
-local s="${1#"${1%%[![:space:]]*}"}"
-echo "${s%"${s##*[![:space:]]}"}"
+local _s="${1#"${1%%[![:space:]]*}"}"
+output.write "${2:-}" "${_s%"${_s##*[![:space:]]}"}"
 }
 string.int.check(){ [[ $1 =~ ^-?[0-9]+$ ]];}
 string.natural.check(){ [[ $1 =~ ^[1-9][0-9]*$ ]];}
 string.float.check(){ [[ $1 =~ ^-?[0-9]+\.[0-9]+$ ]];}
-string.is_ascii(){ [[ $1 != *[![:ascii:]]* ]];}
-string.has_ansi(){ [[ $1 == *$'\x1b'* ]];}
 console.stdout(){ printf "%s\n" "$*";}
 console.stderr(){ printf "%s\n" "$*" >&2;}
 console.repeat(){
@@ -124,31 +149,24 @@ done
 printf "%s" "$result"
 fi
 }
-console.align(){
-local padding=$(($1-$(console.display_width "$2")))
-((padding>0))&&printf "%s%${padding}s%s\n" "$2" "" "${*:3}"||printf "%s%s\n" "$2" "${*:3}"
-}
-console.indent(){ console.align $(($1*2)) "" "${*:2}";}
-console.ansi_width(){
-local width=0 i=0 len=${#1} flag=0
+_console.ansi_width(){
+local width=0 i=0 len=${#1} flag=0 char
 while ((i<len));do
-local char="${1:$((i++)):1}"
+char="${1:$((i++)):1}"
 ((flag))&&{
 [[ $char =~ [a-zA-Z] ]]&&flag=0
 continue
 }
 [[ $char == $'\x1b' ]]&&flag=1&&continue
-((width++))
+((width+=1))
 done
-echo "$width"
+_CONSOLE_WIDTH=$width
 }
-console.mixed_width(){
-local width=0 flag=0 i=0
-local hex_bytes=$(printf "%s" "$1"|od -An -tx1 -v|tr -d ' \n')
-local len=${#hex_bytes}
+_console.mixed_width(){
+local LC_ALL=C
+local width=0 flag=0 i=0 num s="$1" len=${#1}
 while ((i<len));do
-local num=$((0x${hex_bytes:i:2}))
-i=$((i+2))
+printf -v num '%d' "'${s:i++:1}"
 ((flag))&&{
 (((num >= 0x41 && num <= 0x5A)||(num >= 0x61 && num <= 0x7A)))&&flag=0
 continue
@@ -158,40 +176,56 @@ flag=1
 continue
 }
 ((num<=0x7F))&&{
-((width++))
+((width+=1))
 continue
 }
 ((num>=0xC2&&num<=0xDF))&&{
-((width++))
-i=$((i+2))
+((width+=1))
+i=$((i+1))
 continue
 }
 ((num>=0xE0&&num<=0xEF))&&{
 ((width+=2))
-i=$((i+4))
+i=$((i+2))
 continue
 }
 ((num>=0xF0&&num<=0xF7))&&{
 ((width+=2))
-i=$((i+6))
+i=$((i+3))
 }
 done
-echo "$width"
+_CONSOLE_WIDTH=$width
+}
+_console.display_width(){
+local s="${1:-}"
+[[ $s ]]||{
+_CONSOLE_WIDTH=0
+return 0
+}
+[[ $s == *[![:ascii:]]* ]]&&{
+_console.mixed_width "$s"
+return 0
+}
+[[ $s == *$'\x1b'* ]]&&_console.ansi_width "$s"||_CONSOLE_WIDTH=${#s}
 }
 console.display_width(){
-[[ $1 ]]||{
-echo "0"
-return
+_console.display_width "${1:-}"
+output.write "${2:-}" "$_CONSOLE_WIDTH" '%s\n'
 }
-! string.is_ascii "$1"&&console.mixed_width "$1"&&return
-string.has_ansi "$1"&&console.ansi_width "$1"||echo "${#1}"
+console.align(){
+_console.display_width "$2"
+local padding=$(($1-_CONSOLE_WIDTH))
+((padding>0))&&printf "%s%${padding}s%s\n" "$2" "" "${*:3}"||printf "%s%s\n" "$2" "${*:3}"
 }
-_CONSOLE_LAYOUT_UNDERLINE=$(console.repeat "=" 20)
+console.indent(){ console.align $(($1*2)) "" "${*:2}";}
+_CONSOLE_LAYOUT_UNDERLINE="===================="
 _CONSOLE_LAYOUT_DEPTH=0
 _CONSOLE_LAYOUT_ITEM_SEEN=1
 console.layout.section(){
+local w
+console.display_width "$1" w
 console.stdout "$1:"
-console.stdout "=${_CONSOLE_LAYOUT_UNDERLINE:0:$(console.display_width "$1")}"
+console.stdout "=${_CONSOLE_LAYOUT_UNDERLINE:0:w}"
 _CONSOLE_LAYOUT_ITEM_SEEN=0
 }
 console.layout.footer(){
@@ -207,7 +241,6 @@ console.layout.item.item(){
 console.indent "$_CONSOLE_LAYOUT_DEPTH" "$*"
 _CONSOLE_LAYOUT_ITEM_SEEN=1
 }
-console.layout.item.raw(){ _CONSOLE_LAYOUT_ITEM_SEEN=1;}
 console.layout.item.mid(){
 console.layout.item.item "├─" "$*"
 }
@@ -215,6 +248,7 @@ console.layout.item.end(){
 console.layout.item.item "└─" "$*"
 echo ""
 }
+console.layout.item.raw(){ _CONSOLE_LAYOUT_ITEM_SEEN=1;}
 : "${_LOG_USE_EXTRA:=false}"
 : "${_LOG_LEVEL:=INFO}"
 declare -gA _LOG_LEVEL_MAP=(
@@ -284,18 +318,6 @@ seen["k$elem"]=1
 done
 return 1
 }
-map.len(){
-local -n ref="$1"
-echo "${#ref[@]}"
-}
-map.contains(){
-local -n ref="$1"
-[[ -v "ref[$2]" ]]
-}
-map.get(){
-local -n ref="$1"
-[[ -v "ref[$2]" ]]&&echo "${ref[$2]}"||return 1
-}
 _USAGE_SCRIPT_FILENAME=${0##*/}
 _USAGE_SCRIPT_NAME=${SCRIPT_NAME:-$_USAGE_SCRIPT_FILENAME}
 _USAGE_SCRIPT_DESC=""
@@ -343,15 +365,16 @@ local -n _examples_ref=$3
 local -n _notices_ref=$4
 local -n _cmd_ref="_ARGS_CURRENT_SUBCOMMAND"
 local -n _cmd_desc_ref="_ARGS_SUBCOMMANDS_DESC"
+local _a=${#_cmd_desc_ref[@]} _b=${#_opts_ref[@]} _c=${#_args_ref[@]} _d=${#_examples_ref[@]} _e=${#_notices_ref[@]}
 echo ""
 usage.title
 echo ""
-usage.usage $(($(map.len _cmd_desc_ref)>0)) $(($(map.len _opts_ref)>0)) $(($(map.len _args_ref)>0))
-[[ -z $_cmd_ref ]]&&[[ $(map.len _cmd_desc_ref) -gt 0 ]]&&usage.section "Commands"&&usage.section.items _cmd_desc_ref
-[[ $(map.len _opts_ref) -gt 0 ]]&&usage.section "Options"&&usage.section.items _opts_ref
-[[ $(map.len _args_ref) -gt 0 ]]&&usage.section "Arguments"&&usage.section.items _args_ref
-[[ $(map.len _examples_ref) -gt 0 ]]&&usage.section "Examples"&&usage.section.items _examples_ref
-[[ $(map.len _notices_ref) -gt 0 ]]&&usage.section "Notices"&&usage.section.items _notices_ref
+usage.usage $((_a>0)) $((_b>0)) $((_c>0))
+[[ -z $_cmd_ref && $_a -gt 0 ]]&&usage.section "Commands"&&usage.section.items _cmd_desc_ref
+[[ $_b -gt 0 ]]&&usage.section "Options"&&usage.section.items _opts_ref
+[[ $_c -gt 0 ]]&&usage.section "Arguments"&&usage.section.items _args_ref
+[[ $_d -gt 0 ]]&&usage.section "Examples"&&usage.section.items _examples_ref
+[[ $_e -gt 0 ]]&&usage.section "Notices"&&usage.section.items _notices_ref
 [[ -z $_cmd_ref ]]&&usage.footer||true
 }
 usage.version(){ console.stdout "$BRIGHT_CYAN$_USAGE_SCRIPT_NAME$NC version $BRIGHT_GREEN${VERSION:-null}$NC";}
@@ -405,13 +428,29 @@ args.add_subcommand(){
 _ARGS_SUBCOMMANDS["$1"]="$3"
 _ARGS_SUBCOMMANDS_DESC["$1"]="$2"
 }
+args.add_subcommand_from(){
+args.add_subcommand "$2" "$3" "@lazy:$1:$4"
+}
+args.add_subcommand_exec(){
+args.add_subcommand "$1" "$2" "@exec:$3"
+}
 args.dispatch(){
 local cmd="${1:-}"
 [[ -v "_ARGS_SUBCOMMANDS[$cmd]" ]]&&{
-local handler="${_ARGS_SUBCOMMANDS[$cmd]}"
+local handler="${_ARGS_SUBCOMMANDS[$cmd]}" module fn
 _ARGS_CURRENT_SUBCOMMAND="$cmd"
 shift
-"$handler" "$@"
+case "$handler" in
+@lazy:*)handler="${handler#@lazy:}"
+module="${handler%%:*}"
+fn="${handler#*:}"
+import "$module"||exit 1
+"$fn" "$@"
+;;
+@exec:*)exec "${handler#@exec:}" "$@"
+;;
+*)"$handler" "$@"
+esac
 exit $?
 }
 return 1
@@ -475,8 +514,8 @@ local -a _ARGS_TEMP_ARGS=("${_ARGS_ARGS[@]}")
 for value in "${_ARGS_OPT_ARGS[@]}";do
 unset "_ARGS_TEMP_ARGS[$value]"
 done
-declare -ga _ARGS_FINAL_ARGS=("${_ARGS_TEMP_ARGS[@]}")
-[[ $(map.len _ARGS_HELP_ARGS) -eq 0 ]]&&[[ $(array.len _ARGS_FINAL_ARGS) -gt 0 ]]&&log.error "invalid positional arguments"&&return 1||true
+_ARGS_FINAL_ARGS=("${_ARGS_TEMP_ARGS[@]}")
+[[ ${#_ARGS_HELP_ARGS[@]} -eq 0 && ${#_ARGS_FINAL_ARGS[@]} -gt 0 ]]&&log.error "invalid positional arguments"&&return 1||true
 }
 args.has(){
 for o in "$@";do
@@ -485,29 +524,42 @@ done
 return 1
 }
 args.get(){
+declare -p _ARGS_OPT_ARGS &>/dev/null||return 1
+local i
 for o in "$@";do
-i=$(args.opt.arg_index "$o")
-if [[ $i ]];then
+i="${_ARGS_OPT_ARGS[$o]:-}"
+[[ $i ]]||continue
 args.arg "$i"
 return 0
-fi
 done
 return 1
 }
-args.args(){ echo "_ARGS_FINAL_ARGS";}
+args.get.into(){
+local _d="${1:-}" _i _o
+[[ -n $_d ]]||return 1
+shift
+declare -p _ARGS_OPT_ARGS &>/dev/null||return 1
+for _o in "$@";do
+_i="${_ARGS_OPT_ARGS[$_o]:-}"
+[[ $_i ]]||continue
+output.write "$_d" "${_ARGS_ARGS[$_i]}"
+return
+done
+return 1
+}
+args.args(){ output.write "${1:-}" _ARGS_FINAL_ARGS '%s\n';}
 args.arg(){ array.get _ARGS_ARGS "$1";}
-args.opt.arg_index(){ echo "${_ARGS_OPT_ARGS[$1]:-}";}
 args.show_help(){
 usage.show _ARGS_HELP_OPTIONS _ARGS_HELP_ARGS _ARGS_HELP_EXAMPLES _ARGS_HELP_NOTICES
 }
-PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")"&&pwd)"
+[[ ${BASH_SOURCE[0]} == */* ]]&&PROJECT_ROOT="${BASH_SOURCE[0]%/*}"||PROJECT_ROOT="."
 declare -g _DAYS=7
 declare -gi _SHOW_AUTO=0 _SHOW_REMOVED=0
 declare -g _START_DATE=""
 declare -g _LOG_OVERRIDE=""
 _parse_pkg_name(){
-local pkg="${1%% (*}"
-string.trim "${pkg%%:*}"
+local _pkg="${1%% (*}"
+string.trim "${_pkg%%:*}" "${2:-}"
 }
 _is_auto_install(){ [[ $1 == *", automatic)" ]];}
 _split_pkg_entries(){
@@ -549,7 +601,7 @@ date="${date%% *}"
 "Install: "*)[[ $date < $_START_DATE ]]&&continue
 _split_pkg_entries "${line#Install: }" entries
 for entry in "${entries[@]}";do
-pkg=$(_parse_pkg_name "$entry")
+_parse_pkg_name "$entry" pkg
 [[ -n $pkg ]]||continue
 _is_auto_install "$entry"&&_st[$pkg]="$date|1|1"||_st[$pkg]="$date|0|1"
 done
@@ -557,7 +609,7 @@ done
 "Remove: "*|"Purge: "*)[[ $date < $_START_DATE ]]&&continue
 _split_pkg_entries "${line#*: }" entries
 for entry in "${entries[@]}";do
-pkg=$(_parse_pkg_name "$entry")
+_parse_pkg_name "$entry" pkg
 [[ -n $pkg ]]&&_st[$pkg]="$date|0|0"
 done
 esac
@@ -650,9 +702,9 @@ args.add_options "EXAMPLE" "-d 14 -a" "分析最近14天安装的所有包"
 args.add_options "EXAMPLE" "-d 7 -r" "分析最近7天卸载的包"
 args.add_options "NOTICE" "默认只显示当前仍然安装且手动安装的包"
 args.process "$@"
-_DAYS=$(args.get "-d" "--days") 2>/dev/null||_DAYS=7
+args.get.into _DAYS "-d" "--days" 2>/dev/null||_DAYS=7
 string.natural.check "$_DAYS"||_DAYS=7
-_LOG_OVERRIDE=$(args.get "-l" "--log") 2>/dev/null||_LOG_OVERRIDE=""
+args.get.into _LOG_OVERRIDE "-l" "--log" 2>/dev/null||_LOG_OVERRIDE=""
 args.has "-a" "--auto"&&_SHOW_AUTO=1||true
 args.has "-r" "--removed"&&_SHOW_REMOVED=1||true
 _START_DATE=$(date -d "-$_DAYS days" +"%Y-%m-%d" 2>/dev/null)||_START_DATE="1970-01-01"
