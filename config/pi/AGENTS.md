@@ -58,7 +58,7 @@
 - 浏览器只从系统已装里取（不跑 `playwright install` / `install-browser`），新开无头实例（不加 `--headed`），按序取第一个存在的（都没有就不用 playwright，说明不支持）：
   1. `--browser=msedge`：`/opt/microsoft/msedge/msedge` 存在
   2. `--browser=chrome`：只认 `/opt/google/chrome/chrome`
-  3. `obscura`：`~/.local/bin/obscura` 存在（nas 无桌面机器只有它，自带渲染引擎）。`obscura serve --port 9222` 后 `playwright-cli attach --cdp=http://localhost:9222`；单页 `obscura fetch <url> --dump text|html|links`，截图 `--screenshot out.png`
+  3. `obscura`：`~/.local/bin/obscura` 存在（nas 无桌面机器只有它，自带渲染引擎）。`obscura serve --port 9222 --font-dir /usr/share/fonts` 后 `playwright-cli attach --cdp=http://localhost:9222`；不带 `--font-dir` 中文截图是豆腐块，`--storage-dir=<dir>` 才落盘（默认只在内存）。单页 `obscura fetch <url> --dump text|html|links`，截图 `--screenshot out.png`。已知缺 `tab-select` / `state-save`（缺对应 CDP 方法）
 - `chromium` / `firefox` / `webkit` 只认 playwright 自装构建，发行版 `/usr/bin/chromium`、系统 firefox 都认不到，不用。
 - 不需要登录态：`playwright-cli open --browser=<名字>`，不碰用户 profile。
 - 产物（快照 / trace）落 cwd 的 `.playwright-cli/`（本仓库已忽略；在别处跑先补 `.gitignore` 或把 cwd 设为 `$TMPDIR`）。收尾 `close`；残留会话用 `list` 查、`close-all` / `kill-all` 清，别留 daemon。
