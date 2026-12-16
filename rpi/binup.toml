@@ -72,3 +72,8 @@ enabled = "false"
 repo = "RubyMetric/chsrc"
 file_pattern = "chsrc-{arch}-{os}"
 binary_name = "chsrc"
+
+[packages.obscura]
+file_extension = "tar.gz"
+file_pattern = "obscura-{arch}-{os}"
+repo = "h4ckf0r0day/obscura"
