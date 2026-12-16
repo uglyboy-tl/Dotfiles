@@ -15,7 +15,7 @@ deb = [
 ]
 
 image-feh = [
-    { run = 'feh --scale-down --start-at %s1 --auto-zoom --geometry 1600x900+920+270', orphan = true, desc = "Feh" },
+    { run = 'feh --no-fehbg --scale-down --start-at %s1 --auto-zoom --geometry 1600x900+920+270', orphan = true, desc = "Feh" },
 ]
 
 [open]
