@@ -39,7 +39,7 @@ $XDG_CONFIG_HOME/git/config: config/git/config
 
 | 加载点 | 覆盖范围 |
 |--------|----------|
-| `~/.config/zsh/.zshenv` | Shell 全量 |
+| `~/.zshenv` | Shell 全量 |
 | `~/.xsessionrc` | X session 全量 |
 | `~/.config/environment.d/60-xdg.conf` | systemd user（**子集**） |
 

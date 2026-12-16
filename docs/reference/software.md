@@ -8,7 +8,7 @@
 |------|----------|
 | 环境变量（XDG 重定向源头） | `config/environment`（systemd 子集在 `config/environment.d/`） |
 | ZSH + Zinit + Powerlevel10k | `config/zsh/` |
-| Bash（当前未启用，链接已注释） | `config/bashrc` |
+| Bash（`~/.bashrc` 软链） | `config/bashrc` |
 | Starship（已链接，当前未启用） | `config/starship.toml` |
 | Atuin | `config/atuin/config.toml` |
 | FZF / Zoxide | ZSH 插件（`config/zsh/zshrc.zsh`） |
