@@ -87,6 +87,9 @@ export PLATFORMIO_CORE_DIR="$XDG_DATA_HOME"/platformio
 
 # [pi-mono]
 export PI_CODING_AGENT_DIR="$XDG_CONFIG_HOME"/pi
+# [pi-lens] 状态与配置统一放 ~/.config/pi/lens
+export PI_LENS_HOME="$XDG_CONFIG_HOME"/pi/lens
+export PI_LENS_CONFIG_PATH="$PI_LENS_HOME"/config.json
 
 # [python]
 export PYTHONSTARTUP="$XDG_CONFIG_HOME"/python/pythonrc

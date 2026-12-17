@@ -91,6 +91,7 @@
     $XDG_CONFIG_HOME/pi/settings.json: config/pi/settings.json # Pi 主配置(含 powerline 等插件配置,运行时会自动写入)
     $XDG_CONFIG_HOME/pi/mcp.json: config/pi/mcp.json # MCP 服务(密钥由 mcp.json 内的 !cat ~/.config/local/ 下的 .key 文件读取)
     $XDG_CONFIG_HOME/pi/subagents.json: config/pi/subagents.json # subagent 运行时(中断策略、子 agent 排除的扩展)
+    $XDG_CONFIG_HOME/pi/lens/config.json: config/pi/lens.json # pi-lens 配置
 
     # 开发环境配置
     ## Python 包管理配置
