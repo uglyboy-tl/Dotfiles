@@ -5,7 +5,7 @@
 主要包含：
 
 - **桌面**：BSPWM + sxhkd + Polybar + Rofi + Dunst + Picom，终端 Alacritty / Ghostty / URxvt
-- **终端与 Shell**：ZSH + Zinit + Powerlevel10k、TMUX、yazi、Atuin、FZF + Zoxide
+- **终端与 Shell**：ZSH + Zinit + Starship、TMUX、yazi、Atuin、FZF + Zoxide
 - **工作流**：邮件（offlineimap + notmuch + NeoMutt）、`binup` 管理 CLI 二进制、截图/蓝牙/power menu 等桌面小脚本
 - **开发与 AI**：Git、UV / Bun / Python、Pi，配套 `binup` 管理 CLI 二进制
 

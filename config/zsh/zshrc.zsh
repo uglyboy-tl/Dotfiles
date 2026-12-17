@@ -1,8 +1,3 @@
-# Powerlevel10k 即时提示（必须最顶部）
-if [[ -z "$TMUX" && -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh" ]]; then
-  source "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh"
-fi
-
 # 基础环境变量
 # path 是 PATH 的关联数组：-U 开启去重，赋值时自动丢掉重复项，必须用数组式赋值才生效
 typeset -U path
@@ -73,8 +68,10 @@ case "$OS_RELEASE" in
     ;;
 esac
 
-# 主题与提示符
-zi ice depth=1; zi light romkatv/powerlevel10k
+# 提示符
+if (( $+commands[starship] )); then
+  eval "$(starship init zsh)"
+fi
 
 # 别名与本地覆盖（after）
 [ -f "$ZDOTDIR/zshrc.alias" ] && source "$ZDOTDIR/zshrc.alias"
@@ -87,5 +84,3 @@ setopt no_nomatch
 # atuin 由 binup 安装，不在 apt 清单里；未装时跳过，避免每个 shell 报 command not found
 (( $+commands[atuin] )) && eval "$(atuin init zsh --disable-ctrl-r --disable-up-arrow)"
 
-# Powerlevel10k 配置
-[[ ! -f ~/.config/zsh/.p10k.zsh ]] || source ~/.config/zsh/.p10k.zsh

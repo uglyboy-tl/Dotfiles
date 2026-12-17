@@ -1,6 +1,6 @@
 # Starship 提示符配置
 command_timeout = 3600
-format = "[$directory$git_branch$git_status$character]($style)"
+format = "[$directory$git_branch$git_status$cmd_duration$character]($style)"
 
 # 提示符字符
 [character]
