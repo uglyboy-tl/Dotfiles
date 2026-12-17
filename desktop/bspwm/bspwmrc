@@ -35,8 +35,6 @@ read -r _cur_mode _cur_rate < <(
 if [ "$_cur_mode" != "$_want_mode" ] || [ "$_cur_rate" != "$_want_rate" ]; then
 	xrandr --output DP-0 --mode "$_want_mode" --rate "$_want_rate"
 fi
-# 快捷键守护进程（只加载 ~/.config/sxhkd/sxhkdrc）
-_o sxhkd
 # 加载 Xresources 配置
 xrdb ~/.config/X11/Xresources
 # 设置鼠标光标
@@ -69,7 +67,6 @@ _c pointer_action3 move          # 鼠标动作3：移动窗口
 # 启动服务
 (
 	_o picom -b              # 启动 Picom (合成器；已在跑就不动，重载不会重启它)
-	_o redshift              # 启动 Redshift (色温调节)
 	# 配色由 dunstctl reload 应用，不能重启（重启会吞掉刚发的通知）
 	_o dunst
 	_s polybar --reload main # 启动 Polybar (状态栏) 并重新加载配置
