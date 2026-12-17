@@ -1,4 +1,9 @@
 {
   "abortAllOnInterrupt": false,
-  "excludedExtensionPackages": ["npm:pi-open-tui", "npm:pi-wakatime"]
+  "excludedExtensionPackages": [
+    "npm:pi-open-tui",
+    "npm:pi-wakatime",
+    "npm:@juicesharp/rpiv-ask-user-question",
+    "npm:pi-lens"
+  ]
 }

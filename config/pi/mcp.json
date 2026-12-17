@@ -1,8 +1,14 @@
 {
+  "$schema": "https://pi.dev/schemas/mcp.schema.json",
   "mcpServers": {
     "minimax": {
       "command": "uvx",
-      "args": ["--with", "mcp<2", "minimax-mcp", "-y"],
+      "args": [
+        "--with",
+        "mcp<2",
+        "minimax-mcp",
+        "-y"
+      ],
       "env": {
         "MINIMAX_API_KEY": "!cat ~/.config/local/minimax.key",
         "MINIMAX_API_HOST": "https://api.minimaxi.com",
