@@ -35,15 +35,16 @@ $XDG_CONFIG_HOME/git/config: config/git/config
 
 ## 环境变量与 XDG
 
-`config/environment` 是**唯一源头**（shell 语法），被 dotbot 链接到三个加载点：
+`config/environment` 是**唯一源头**（shell 语法），被 dotbot 链接到以下加载点：
 
 | 加载点 | 覆盖范围 |
 |--------|----------|
 | `~/.zshenv` | Shell 全量 |
 | `~/.xsessionrc` | X session 全量 |
+| `~/.config/environment` | Bash（`config/bashrc` source） |
 | `~/.config/environment.d/60-xdg.conf` | systemd user（**子集**） |
 
-第三处的源文件是 `config/environment.d/xdg.conf`，它是 systemd 语法的**子集**，缺少 `GNUPGHOME`、`DOCKER_CONFIG`、`NPM_*` 等变量。因此某些 systemd 服务读不到这些变量，排查环境变量问题时先区分是哪个加载点。
+最后一处的源文件是 `config/environment.d/xdg.conf`，它是 systemd 语法的**子集**，缺少 `GNUPGHOME`、`DOCKER_CONFIG`、`NPM_*` 等变量。因此某些 systemd 服务读不到这些变量，排查环境变量问题时先区分是哪个加载点。
 
 `XDG_CURRENT_DESKTOP=GNOME:bspwm` 是**有意固定的值**，不是从会话继承：Chromium / Electron 系（Obsidian、Edge、VSCode）靠它选密钥存储后端，识别不出桌面环境就降级成 basic（明文），现象是「系统中没有密钥存储」。所以 `config/environment` 里直接 `export` 覆写，不做 `:=` 保护，`config/environment.d/xdg.conf` 同步一份。
 

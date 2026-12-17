@@ -22,7 +22,7 @@
 - [系统软件包与消费者](reference/packages.md) - apt 包分组、谁在依赖它们、能不能 autoremove
 - [术语表](CONTEXT.md) - 易混词速查（config/conf.d、脚本目录、源/镜像源…）
 - [脚本](reference/scripts.md) - 工具清单与源文件位置
-- [环境变量](architecture.md#环境变量与-xdg) - 唯一源头与三个加载点
+- [环境变量](architecture.md#环境变量与-xdg) - 唯一源头与各加载点
 
 ---
 

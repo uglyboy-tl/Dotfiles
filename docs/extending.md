@@ -52,7 +52,7 @@ $XDG_CONFIG_HOME/<软件>: desktop/<软件>
 
 `config/environment` 是**唯一源头**。若该变量 systemd user 也要读，同步加到 `config/environment.d/xdg.conf`（它是子集）。
 
-> 三个加载点与差异见 [架构与设计 → 环境变量与 XDG](architecture.md#环境变量与-xdg)。
+> 各加载点与差异见 [架构与设计 → 环境变量与 XDG](architecture.md#环境变量与-xdg)。
 
 ---
 

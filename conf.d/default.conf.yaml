@@ -34,6 +34,8 @@
       path: scripts/* # 源文件路径
       relink: true # 允许重新链接
 
+    # 环境变量稳定路径（bashrc 等 source 用）
+    $XDG_CONFIG_HOME/environment: config/environment
     # environment.d
     $XDG_CONFIG_HOME/environment.d/60-xdg.conf: config/environment.d/xdg.conf # Systemctl 环境变量
 
