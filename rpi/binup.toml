@@ -77,3 +77,8 @@ binary_name = "chsrc"
 file_extension = "tar.gz"
 file_pattern = "obscura-{arch}-{os}"
 repo = "h4ckf0r0day/obscura"
+
+[packages.shfmt]
+binary_name = "shfmt"
+file_pattern = "shfmt_v*_{os}_{arch}"
+repo = "mvdan/sh"
