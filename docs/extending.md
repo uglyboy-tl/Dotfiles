@@ -56,7 +56,18 @@ $XDG_CONFIG_HOME/<软件>: desktop/<软件>
 
 ---
 
-## 4. 生效与验证
+## 4. 新增系统级配置（/etc）
+
+需要写入 `/etc` 的文件（如 Edge 策略、AppArmor local 覆盖）用 `*.targets` 声明，交给 `scripts/install-system-files` 安装：
+
+1. 源文件按功能放对应目录（如 `desktop/redshift/usr.bin.redshift`）；
+2. 在对应环境的 targets 文件加一行（目前只有 `desktop/system.targets` 接入了安装流程；若 default/rpi 需要，新建 `config/system.targets` / `rpi/system.targets` 并在对应 `conf.d` 加一条 `scripts/install-system-files` 的 shell 声明）：
+   ```text
+   /etc/目标路径: 源文件路径
+   ```
+3. 重跑 `./install`；内容或权限（644）有变化时才执行 `sudo install`，`/etc/apparmor.d/local/*` 的目标变化后会自动重载对应 profile。
+
+## 5. 生效与验证
 
 ```bash
 cd ~/.local/share/dotfiles

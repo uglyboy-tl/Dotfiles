@@ -1,0 +1,6 @@
+# 由 dotfiles 管理，安装到 /etc/apparmor.d/local/usr.bin.redshift
+# redshift 配置经软链位于 ~/.config/redshift/redshift.conf，
+# Debian 默认 profile 只放行 ~/.config/redshift.conf，这里放开目录和目标文件。
+owner @{HOME}/.config/redshift/ r,
+owner @{HOME}/.config/redshift/** r,
+owner @{HOME}/.local/share/dotfiles/desktop/redshift/redshift.conf r,

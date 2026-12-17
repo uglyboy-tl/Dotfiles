@@ -13,11 +13,7 @@
         git submodule update --init --recursive desktop data || true,
         更新桌面相关 submodule 模块,
       ]
-    # Edge 企业策略只在重启 Edge 后生效；只保留已实测在 Linux 生效的条目（Windows 专属策略会被静默忽略）
-    - [
-        sudo install -Dm644 desktop/edge/policies.json /etc/opt/edge/policies/managed/policies.json,
-        安装 Edge 企业策略,
-      ]
+    - [scripts/install-system-files desktop/system.targets, 安装系统级配置文件]
 
 - link:
     ~/.local/bin/:
@@ -59,7 +55,7 @@
     $XDG_CONFIG_HOME/bspwm/bspwmrc: desktop/bspwm/bspwmrc # BSPWM 主配置
     $XDG_CONFIG_HOME/sxhkd/sxhkdrc: desktop/bspwm/sxhkdrc # 快捷键配置
     $XDG_CONFIG_HOME/picom/picom.conf: desktop/picom/picom.conf # 合成器配置
-    $XDG_CONFIG_HOME/redshift/redshift.conf: desktop/redshift/redshift.conf # 屏幕色温调节（由 bspwmrc 启动）
+    $XDG_CONFIG_HOME/redshift/redshift.conf: desktop/redshift/redshift.conf # 屏幕色温调节
     $XDG_CONFIG_HOME/polybar: desktop/polybar # 状态栏配置
     $XDG_CONFIG_HOME/rofi: desktop/rofi # 应用启动器（settings 主题由 selectors 按路径加载）
     $XDG_CONFIG_HOME/dunst/dunstrc: desktop/dunst/dunstrc # 桌面通知

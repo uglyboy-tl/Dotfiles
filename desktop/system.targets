@@ -1,0 +1,9 @@
+# 目标路径: 源文件
+# fcitx5 输入法环境变量与自启动（X session）
+/etc/X11/Xsession.d/95xinput: desktop/fcitx5/95xinput
+# LightDM 自动登录（纯新增，不改包自带 lightdm.conf）
+/etc/lightdm/lightdm.conf.d/lightdm-autologin-greeter.conf: desktop/lightdm/lightdm-autologin-greeter.conf
+# Edge 企业策略只在重启 Edge 后生效；只保留已实测在 Linux 生效的条目（Windows 专属策略会被静默忽略）
+/etc/opt/edge/policies/managed/policies.json: desktop/edge/policies.json
+# redshift 配置走 ~/.config/redshift/redshift.conf，Debian 默认 AppArmor profile 只放行 ~/.config/redshift.conf
+/etc/apparmor.d/local/usr.bin.redshift: desktop/redshift/usr.bin.redshift

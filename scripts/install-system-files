@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# 按 targets 文件把 root 级配置文件安装到系统，并重载受影响的 AppArmor profile
+set -euo pipefail
+
+base_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+cd "$base_dir"
+
+if [ "$#" -eq 0 ]; then
+  echo "用法: ${0##*/} TARGETS..." >&2
+  exit 2
+fi
+
+changed=()
+
+for targets in "$@"; do
+  if [ ! -f "$targets" ]; then
+    echo "缺少 targets 文件: $targets" >&2
+    exit 1
+  fi
+
+  while IFS= read -r line || [ -n "$line" ]; do
+    # 去掉首尾空白，跳过空行和注释
+    line=${line#"${line%%[![:space:]]*}"}
+    line=${line%"${line##*[![:space:]]}"}
+    if [ -z "$line" ] || [ "${line#\#}" != "$line" ]; then
+      continue
+    fi
+    if [ "${line#*: }" = "$line" ]; then
+      echo "无效行 ($targets): $line" >&2
+      exit 1
+    fi
+
+    dst=${line%%: *}
+    src=${line#*: }
+    dst=/${dst#/}
+    case "$src" in
+      /*) ;;
+      *) src="$base_dir/$src" ;;
+    esac
+
+    mode=$(sudo stat -c '%a' -- "$dst" 2>/dev/null || true)
+    if ! sudo cmp -s -- "$src" "$dst" 2>/dev/null || [ "$mode" != 644 ]; then
+      sudo install -Dm644 -- "$src" "$dst"
+      changed+=("$dst")
+    fi
+  done < "$targets"
+done
+
+if ((${#changed[@]})); then
+  parser=/usr/sbin/apparmor_parser
+  if [ -x "$parser" ]; then
+    for dst in "${changed[@]}"; do
+      case "$dst" in
+        /etc/apparmor.d/local/*)
+          profile="/etc/apparmor.d/${dst##*/}"
+          if [ -f "$profile" ]; then
+            sudo "$parser" -r "$profile"
+          fi
+          ;;
+        /etc/apparmor.d/*)
+          if [ -f "$dst" ]; then
+            sudo "$parser" -r "$dst"
+          fi
+          ;;
+      esac
+    done
+  fi
+fi

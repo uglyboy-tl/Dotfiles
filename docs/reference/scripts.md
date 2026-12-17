@@ -13,6 +13,7 @@
 | `24-bit-color.sh` | `scripts/24-bit-color.sh` | 终端真彩色（24-bit）测试（第三方，源自 tmux） |
 | `node` | `scripts/node` | `bun` 兼容垫片，把 `node` 调用转发给 `bun` |
 | `playwright-cli` | `scripts/playwright-cli` | 把 uv 装的 playwright 暴露成 `playwright-cli`（即 `playwright cli`），供 playwright-cli 技能原样使用 |
+| `install-system-files` | `scripts/install-system-files` | 按 `*.targets` 安装 `/etc` 系统级配置，变化时重载对应 AppArmor profile |
 
 ## 桌面命令
 

@@ -45,7 +45,7 @@
 | Dunst / Zathura / MPV | `desktop/dunst/dunstrc`、`desktop/zathura/`、`desktop/mpv/` |
 | Jellyfin MPV Shim | 仅纳管 `desktop/systemd/jellyfin-mpv-shim.service`；`conf.json` 有意不纳管（原因与关键设置见 [维护笔记](../maintenance.md#已知问题)），`cred.json`/`users.json` 属凭据留本地 |
 | btop（终端系统监控） | 配置在 `~/.config/btop/`（非软链，由外部主题流程生成，模板不在本仓库；btop 退出时会回写自身配置，见 [维护笔记](../maintenance.md)）。模板里的 `disks_filter`、`net_iface` 是**本机专属值**（挂载点 + eno1），换机器要改模板 |
-| Picom / Redshift / 字体 | `desktop/picom/picom.conf`、`desktop/redshift/redshift.conf`、`desktop/fontconfig/fonts.conf` |
+| Picom / Redshift / 字体 | `desktop/picom/picom.conf`、`desktop/redshift/redshift.conf`（AppArmor 本地规则在 `desktop/redshift/usr.bin.redshift`）、`desktop/fontconfig/fonts.conf` |
 | 桌面入口文件（.desktop） | `desktop/applications/` |
 | Udiskie | `desktop/udiskie/config.yml` |
 | FCITX5 / RIME | `desktop/fcitx5/`（`config`、`classicui.conf`、`rime/` 补丁）+ `data/rime-ice/` |
