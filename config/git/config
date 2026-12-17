@@ -5,7 +5,8 @@
 	username = Uglyboy
 
 [credential]
-	helper = store
+	# 仅内存缓存 24h；不把口令明文落盘。需要持久保存可换 libsecret/oauth helper
+	helper = cache --timeout=86400
 
 # 仓库默认设置
 [init]
