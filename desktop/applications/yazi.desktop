@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=yazi
+Name=Yazi
 Comment=Launches the yazi file manager
 Icon=utilities-terminal
 Exec=x-terminal-emulator -e yazi %U
