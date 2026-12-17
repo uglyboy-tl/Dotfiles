@@ -47,7 +47,7 @@
 | btop（终端系统监控） | 配置在 `~/.config/btop/`（非软链，由外部主题流程生成，模板不在本仓库；btop 退出时会回写自身配置，见 [维护笔记](../maintenance.md)）。模板里的 `disks_filter`、`net_iface` 是**本机专属值**（挂载点 + eno1），换机器要改模板 |
 | Picom / Redshift / 字体 | `desktop/picom/picom.conf`、`desktop/redshift/redshift.conf`（AppArmor 本地规则在 `desktop/redshift/usr.bin.redshift`）、`desktop/fontconfig/fonts.conf` |
 | 桌面入口文件（.desktop） | `desktop/applications/` |
-| Udiskie | `desktop/udiskie/config.yml` |
+| Udiskie | `desktop/udiskie/config.yml`（udiskie 的开关由 omakase 插件控制） |
 | FCITX5 / RIME | `desktop/fcitx5/`（`config`、`classicui.conf`、`rime/` 补丁）+ `data/rime-ice/` |
 
 ## 开发 & AI 工具

@@ -17,6 +17,10 @@ desktop/rofi/plugins/
 # 任何被 omakase 覆盖前的备份（只在目标文件不是本项目生成的时候才会产生）
 desktop/*/*.omakase.bak
 
+# omakase 配置目录整体软链进仓库，插件生成物会落在这里但不提交
+desktop/omakase/polybar/
+desktop/omakase/hooks/
+
 # Obsidian 知识库笔记软链（仅本机可见，绝对路径不跨机器）。
 docs/Debian
 docs/Dotfiles
