@@ -12,6 +12,10 @@ x-scheme-handler/magnet=motrix-next-handler.desktop
 x-scheme-handler/ed2k=motrix-next-handler.desktop
 x-scheme-handler/thunder=motrix-next-handler.desktop
 x-scheme-handler/motrixnext=motrix-next-handler.desktop
+text/html=microsoft-edge.desktop
+x-scheme-handler/http=microsoft-edge.desktop
+x-scheme-handler/https=microsoft-edge.desktop
+application/pdf=microsoft-edge.desktop
 
 [Added Associations]
 x-scheme-handler/mailto=neomutt.desktop;
