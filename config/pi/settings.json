@@ -17,8 +17,7 @@
   "defaultModel": "deepseek-v4.1-flash",
   "enabledModels": [
     "opencode-go/deepseek-v4.1-flash",
-    "deepseek/deepseek-flash",
-    "opencode-go/mimo-v2.6-flash"
+    "deepseek/deepseek-flash"
   ],
   "defaultThinkingLevel": "low",
   "treeFilterMode": "no-tools",
