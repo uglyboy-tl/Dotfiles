@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# jellyfin-mpv-shim - Jellyfin 投屏接收开关：启停 jellyfin-mpv-shim
+# 契约: requires | <0|1> [settle]
+
+set -euo pipefail
+
+_cmd=(jellyfin-mpv-shim)
+_settle=()
+[ -n "${2:-}" ] && _settle=(--settle)
+
+case "${1:-}" in
+  requires) printf '%s\n' "${_cmd[0]}" ;;
+  1) omakase process start ${_settle[@]+"${_settle[@]}"} -- "${_cmd[@]}" ;;
+  0) omakase process stop ${_settle[@]+"${_settle[@]}"} -- "${_cmd[@]}" ;;
+  *)
+    printf '用法: toggle requires | 0 | 1 [settle]\n' >&2
+    exit 2
+    ;;
+esac

@@ -62,7 +62,7 @@ desktop/scripts/         桌面脚本（剩余的个性化脚本，也被链接�
 分层规则：
 
 - **不进 PATH 的桌面助手**：只被 WM 调用的脚本按功能放子目录，由 `bspwmrc` 以绝对路径调用，不必链接到 `~/.local/bin`。
-- **systemd user unit** 放 `desktop/systemd/`（如 `jellyfin-mpv-shim.service`），由 dotbot 链接到 `$XDG_CONFIG_HOME/systemd/user/`；dotbot 不改 systemd 状态，需手动 `systemctl --user enable --now <unit>`。
+- **systemd user unit** 放 `desktop/systemd/`，由 dotbot 链接到 `$XDG_CONFIG_HOME/systemd/user/`；dotbot 不改 systemd 状态，需手动 `systemctl --user enable --now <unit>`。需要开关的常驻服务用 omakase 插件管理（如 `desktop/omakase/plugins/jellyfin-mpv-shim/`）。
 
 
 ## 状态与本地覆盖

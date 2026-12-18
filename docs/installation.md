@@ -63,16 +63,21 @@ cd ~/.local/share/dotfiles
 
 这些文件不存在时会被静默跳过，不会报错。
 
-## 启用 systemd user 服务
+## 启用可选服务
 
-`desktop/systemd/` 下的 unit 由 dotbot 链接到 `$XDG_CONFIG_HOME/systemd/user/`，但 dotbot 不改 systemd 状态，需要手动启用（一次即可，之后随会话自启）：
+Jellyfin MPV Shim 由 omakase 插件控制启停（不再使用 systemd unit）：
+
+```bash
+omakase plugin enable jellyfin-mpv-shim
+omakase plugin toggle jellyfin-mpv-shim 1   # 开启 Jellyfin 投屏接收（mpv 播放）
+```
+
+仓库当前没有 systemd user unit；若以后新增 unit，放 `desktop/systemd/` 并链接到 `$XDG_CONFIG_HOME/systemd/user/`，dotbot 不会自动启用，需要执行：
 
 ```bash
 systemctl --user daemon-reload
-systemctl --user enable --now jellyfin-mpv-shim.service       # Jellyfin 投屏接收（mpv 播放）
+systemctl --user enable --now <unit>
 ```
-
-> 其他 unit 同理，按需启用。未启用的后果只是对应功能缺失，不影响其余配置。务必用 `enable`——只把 unit 文件链进 `systemd/user/`（dotbot 做的）并不会自启。
 
 ## 平台差异
 

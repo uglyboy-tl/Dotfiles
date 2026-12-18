@@ -44,7 +44,7 @@ $XDG_CONFIG_HOME/<软件>: desktop/<软件>
 
 **只被 WM 调用、不进 PATH 的助手**：按功能放 `desktop/<功能>/` 子目录，由 `bspwmrc` 用绝对路径调用，不加链接声明。
 
-**systemd user unit**（如 `desktop/systemd/jellyfin-mpv-shim.service`）：放 `desktop/systemd/`，并在 `conf.d/desktop.conf.yaml` 里加链接到 `$XDG_CONFIG_HOME/systemd/user/`；unit 要 `systemctl --user enable --now` 才随会话启动。
+**systemd user unit**：放 `desktop/systemd/`，并在 `conf.d/desktop.conf.yaml` 里加链接到 `$XDG_CONFIG_HOME/systemd/user/`；unit 要 `systemctl --user enable --now` 才随会话启动。需要开关的常驻服务直接做成 omakase 插件（见 `desktop/omakase/plugins/jellyfin-mpv-shim/`），不再使用 systemd unit。
 
 ---
 
