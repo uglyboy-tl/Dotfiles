@@ -70,8 +70,7 @@ _c pointer_action3 move          # 鼠标动作3：移动窗口
 	# 配色由 dunstctl reload 应用，不能重启（重启会吞掉刚发的通知）
 	_o dunst
 	_s polybar --reload main # 启动 Polybar (状态栏) 并重新加载配置
-	# _s lxpolkit              # 启动 LXPolkit (策略工具包)
-	_o dex -a                # 启动 XDG Autostart .desktop 文件
+	_o dex -a                # 启动 XDG Autostart .desktop 文件（含 lxpolkit）
 ) &
 
 # 窗口规则
