@@ -4,50 +4,18 @@
 
 set -euo pipefail
 
-_PATTERN='(^|/)udiskie( |$)'
+# 实际进程是 python3 跑的 udiskie 脚本，按完整命令行匹配
+_cmd=(udiskie)
+_match='(^|/)udiskie( |$)'
+_settle=()
+[ -n "${2:-}" ] && _settle=(--settle)
 
-_running() {
-  pgrep -f "$_PATTERN" > /dev/null 2>&1
-}
-
-_start() {
-  local settle="${1:-}" tries=3 i
-  [ -n "$settle" ] && tries=15
-  _running && return 0
-  setsid udiskie > /dev/null 2>&1 < /dev/null &
-  for ((i = 0; i < tries; i++)); do
-    sleep 0.2
-    _running && return 0
-  done
-  printf 'udiskie 启动失败\n' >&2
-  return 1
-}
-
-_stop() {
-  local settle="${1:-}" tries=3 i
-  [ -n "$settle" ] && tries=15
-  _running || return 0
-  pkill -f "$_PATTERN" 2> /dev/null || true
-  for ((i = 0; i < tries; i++)); do
-    _running || return 0
-    sleep 0.2
-  done
-  pkill -9 -f "$_PATTERN" 2> /dev/null || true
-  sleep 0.2
-  if _running; then
-    printf '无法停止 udiskie：进程仍在运行\n' >&2
-    return 1
-  fi
-}
-
-if [ "${BASH_SOURCE[0]}" = "$0" ]; then
-  case "${1:-}" in
-    requires) printf '%s\n' "udiskie" ;;
-    1) _start "${2:-}" ;;
-    0) _stop "${2:-}" ;;
-    *)
-      printf '用法: toggle requires | 0 | 1 [settle]\n' >&2
-      exit 2
-      ;;
-  esac
-fi
+case "${1:-}" in
+  requires) printf '%s\n' "udiskie" ;;
+  1) omakase process start ${_settle[@]+"${_settle[@]}"} --match "$_match" -- "${_cmd[@]}" ;;
+  0) omakase process stop ${_settle[@]+"${_settle[@]}"} --match "$_match" -- "${_cmd[@]}" ;;
+  *)
+    printf '用法: toggle requires | 0 | 1 [settle]\n' >&2
+    exit 2
+    ;;
+esac
