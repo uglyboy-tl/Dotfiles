@@ -12,8 +12,8 @@ _settle=()
 
 case "${1:-}" in
   requires) printf '%s\n' "udiskie" ;;
-  1) omakase process start ${_settle[@]+"${_settle[@]}"} --match "$_match" -- "${_cmd[@]}" ;;
-  0) omakase process stop ${_settle[@]+"${_settle[@]}"} --match "$_match" -- "${_cmd[@]}" ;;
+  1) omakase sys-process start ${_settle[@]+"${_settle[@]}"} --match "$_match" -- "${_cmd[@]}" ;;
+  0) omakase sys-process stop ${_settle[@]+"${_settle[@]}"} --match "$_match" -- "${_cmd[@]}" ;;
   *)
     printf '用法: toggle requires | 0 | 1 [settle]\n' >&2
     exit 2
