@@ -1,6 +1,11 @@
 // Based on #1576
 {
     "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+    "general": {
+        "preload": {
+            "lua": "local ESC='\\27'\nlocal function strip_ansi(s)\n  return (s:gsub(ESC..'%[[%d;?]*%a',''))\nend\nlocal function char_width(cp)\n  if (cp>=0x1100 and (cp<=0x115F or (cp>=0x2E80 and cp<=0xA4CF) or (cp>=0xAC00 and cp<=0xD7A3) or (cp>=0xF900 and cp<=0xFAFF) or (cp>=0xFE30 and cp<=0xFE6F) or (cp>=0xFF00 and cp<=0xFF60) or (cp>=0xFFE0 and cp<=0xFFE6))) or (cp>=0x1F300 and cp<=0x1FAFF) then\n    return 2\n  end\n  return 1\nend\nfunction _ff_w(s)\n  local t=strip_ansi(s)\n  local w,i,n=0,1,#t\n  while i<=n do\n    local b=t:byte(i)\n    if b<0x80 then\n      w=w+1 i=i+1\n    elseif b<0xE0 then\n      w=w+1 i=i+2\n    elseif b<0xF0 then\n      local cp=(b%0x10)*4096+((t:byte(i+1) or 0)%0x40)*64+((t:byte(i+2) or 0)%0x40)\n      w=w+char_width(cp) i=i+3\n    else\n      w=w+2 i=i+4\n    end\n  end\n  return w\nend\nfunction _ff_p(s,c)\n  return s..string.rep(' ',math.max(0,45-_ff_w(s)))..ESC..'['..c..'m│'..ESC..'[34m│'\nend\nfunction _ff_top(s)\n  return ESC..'[1m'..ESC..'[34m'..s..ESC..'[0m'..ESC..'[34m'..string.rep('─',math.max(0,40-_ff_w(s)))..'┐'\nend\nlocal pkg_order={'dpkg','pacman','rpm','apk','flatpakSystem','flatpakUser','nixSystem','nixUser','brewFormula','brewCask','snap'}\nfunction _ff_pkg(a)\n  local out,listed={},{}\n  local function add(k,v)\n    if type(v)~='number' or v<=0 or k=='all' or k:match('All$') then return end\n    local label=k:gsub('(%u)',function(c) return '-'..c:lower() end)\n    out[#out+1]=v..' ('..label..')'\n  end\n  for _,k in ipairs(pkg_order) do\n    listed[k]=true\n    add(k,a[k])\n  end\n  local extras={}\n  for k in pairs(a) do if not listed[k] then extras[#extras+1]=k end end\n  table.sort(extras)\n  for _,k in ipairs(extras) do add(k,a[k]) end\n  return #out>0 and table.concat(out,', ') or 'None'\nend\nfunction _ff_version(a) return _ff_top(' '..a.projectName..' - '..a.version..' ') end\nfunction _ff_os(a)\n  local s=a.prettyName\n  if s=='' then s=a.name end\n  if a.arch~='' and not s:find(a.arch,1,true) then s=s..' '..a.arch end\n  return _ff_p(s,'36')\nend\nfunction _ff_kernel(a) return _ff_p(a.sysname..' '..a.release,'36') end\nfunction _ff_uptime(a) return _ff_p(a.formatted,'36') end\nfunction _ff_os_age(a) return _ff_p(a.result,'36') end\nfunction _ff_login(a)\n  local s=a.name\n  if a.hostName~='' then s=s..'@'..a.hostName end\n  return _ff_p(s,'36')\nend\nfunction _ff_host(a)\n  local s=a.name\n  if s=='' then s=a.family end\n  if a.version~='' then s=s..' ('..a.version..')' end\n  return _ff_p(s,'32')\nend\nfunction _ff_cpu(a)\n  local s=a.name\n  if s=='' then s=a.vendor~='' and (a.vendor..' CPU') or 'Unknown' end\n  if a.coreTypes~='' then s=s..' ('..a.coreTypes..')'\n  elseif a.coresOnline>1 then s=s..' ('..a.coresOnline..')' end\n  local f=a.freqMax\n  if f=='' then f=a.freqBase end\n  if f~='' then s=s..' @ '..f end\n  if a.temperature~='' then s=s..' - '..a.temperature end\n  return _ff_p(s,'32')\nend\nfunction _ff_gpu(a)\n  local s=''\n  if a.vendor~='' and not a.name:lower():find(a.vendor:lower(),1,true) then s=a.vendor..' ' end\n  s=s..a.name\n  if a.coreCount and a.coreCount>0 and a.coreCount<100000 then s=s..' ('..a.coreCount..')' end\n  if a.frequency~='' then s=s..' @ '..a.frequency end\n  if a.temperature~='' then s=s..' - '..a.temperature end\n  if a.type~='' then s=s..' ['..a.type..']' end\n  return _ff_p(s,'32')\nend\nfunction _ff_mem(a)\n  if a.total=='' then return _ff_p('Disabled','32') end\n  return _ff_p(a.used..' / '..a.total..' ('..a.percentage..')','32')\nend\nfunction _ff_battery(a)\n  local s={}\n  if a.capacity~='' then s[#s+1]=a.capacity end\n  if a.timeFormatted~='' then s[#s+1]='('..a.timeFormatted..' remaining)' end\n  if type(a.status)=='table' and #a.status>0 then s[#s+1]='['..table.concat(a.status,', ')..']' end\n  if a.temperature~='' then s[#s+1]=' - '..a.temperature end\n  return _ff_p(table.concat(s,' '),'32')\nend\nfunction _ff_sound(a)\n  local s=a.name\n  if a.volumePercentage~='' then s=s..' ('..a.volumePercentage..')' end\n  return _ff_p(s,'32')\nend\nfunction _ff_de(a)\n  local s=a.prettyName\n  if a.version~='' then s=s..' '..a.version end\n  return _ff_p(s,'33')\nend\nfunction _ff_lm(a)\n  local s=a.prettyName\n  if a.version~='' then s=s..' '..a.version end\n  return _ff_p(s,'33')\nend\nfunction _ff_wm(a)\n  local s=a.prettyName\n  if a.version~='' then s=s..' '..a.version end\n  if a.protocolName~='' then s=s..' ('..a.protocolName..')' end\n  if a.pluginName~='' then s=s..' (with '..a.pluginName..')' end\n  return _ff_p(s,'33')\nend\nfunction _ff_display(a)\n  local s=a.width..'x'..a.height\n  if a.refreshRate~='' then s=s..' @ '..a.refreshRate..' Hz' end\n  return _ff_p(s,'33')\nend\nfunction _ff_shell(a)\n  local s=a.prettyName\n  if a.version~='' then s=s..' '..a.version end\n  return _ff_p(s,'31')\nend\nfunction _ff_terminal(a)\n  local s=a.prettyName\n  if a.version~='' then s=s..' '..a.version end\n  return _ff_p(s,'31')\nend\nfunction _ff_packages(a) return _ff_p(_ff_pkg(a),'31') end\nfunction _ff_icons(a)\n  local s=a.icons1\n  if a.icons2~='' then\n    if s~='' then s=s..', ' end\n    s=s..a.icons2\n  end\n  return _ff_p(s,'35')\nend\nfunction _ff_cursor(a)\n  local s=a.theme\n  if a.size~='' and a.size~='0' then s=s..' ('..a.size..'px)' end\n  return _ff_p(s,'35')\nend\nfunction _ff_colors()\n  local s={}\n  for _,c in ipairs({8,7,6,5,4,3,2,1}) do s[#s+1]=ESC..'[38;5;'..c..'m●' end\n  return table.concat(s,' ')..ESC..'[m'\nend\nfunction _ff_color_row() return _ff_p(_ff_colors(),'35') end"
+        }
+    },
     "logo": {
         "source": "ganyu.txt",
         "padding": {
@@ -13,49 +18,50 @@
         },
         "separator": "",
         "constants": [
-            "──────────────────────────────────────────────",
-            "\u001b[47D",
-            "\u001b[47C",
-            "\u001b[46C"
+            "──────────────────────────────────────────────"
         ],
         "brightColor": false
     },
     "modules": [
         {
             "type": "version",
-            "key": "┌─────────────────{$1}┐\u001b[41D",
-            "format": "\u001b[1m{#keys} {1} - {2} "
+            "key": "┌───────────────────────",
+            "format": "lua:return _ff_version(...)"
         },
-        // Uptime
+        // System
         {
             "type": "custom",
-            "key": "│{#cyan}┌──────────────┬{$1}┐{#keys}│\u001b[37D",
-            "format": "{#bright_cyan} System "
+            "key": "│{#cyan}┌──────────────┬───────────{#bright_cyan} System \u001b[0m{#cyan}───────────────────────────┐{#keys}│",
+            "format": ""
         },
         {
             "type": "os",
-            "key": "│{#cyan}│ {icon}  OS        │{$4}│{#keys}│{$2}"
+            "key": "│{#cyan}│ {icon}  OS        │ ",
+            "format": "lua:return _ff_os(...)"
         },
         {
             "type": "kernel",
-            "key": "│{#cyan}│ {icon}  Kernel    │{$4}│{#keys}│{$2}"
+            "key": "│{#cyan}│ {icon}  Kernel    │ ",
+            "format": "lua:return _ff_kernel(...)"
         },
         {
             "type": "uptime",
-            "key": "│{#cyan}│ {icon}  Uptime    │{$4}│{#keys}│{$2}"
+            "key": "│{#cyan}│ {icon}  Uptime    │ ",
+            "format": "lua:return _ff_uptime(...)"
         },
         {
             "type": "command",
             "keyIcon": "",
-            "key": "│{#cyan}│ {icon}  OS Age    │{$4}│{#keys}│{$2}",
-            "text": "birth_install=$(stat -c %W /); current=$(date +%s); time_progression=$((current - birth_install)); days_difference=$((time_progression / 86400)); echo $days_difference days"
+            "key": "│{#cyan}│ {icon}  OS Age    │ ",
+            "text": "b=$(stat -c %W / 2>/dev/null); if [ \"${b:-0}\" -gt 0 ] 2>/dev/null; then echo $(( ($(date +%s) - b) / 86400 )) days; else echo unknown; fi",
+            "format": "lua:return _ff_os_age(...)"
         },
         {
             "type": "users",
             "myselfOnly": true,
             "keyIcon": "",
-            "key": "│{#cyan}│ {icon}  Login     │{$4}│{#keys}│{$2}",
-            "format": "{1}@{2}"
+            "key": "│{#cyan}│ {icon}  Login     │ ",
+            "format": "lua:return _ff_login(...)"
         },
         {
             "type": "custom",
@@ -65,34 +71,40 @@
         // Hardware
         {
             "type": "custom",
-            "key": "│{#green}┌──────────────┬{$1}┐{#keys}│\u001b[37D",
-            "format": "{#bright_green} Hardware "
+            "key": "│{#green}┌──────────────┬───────────{#bright_green} Hardware \u001b[0m{#green}─────────────────────────┐{#keys}│",
+            "format": ""
         },
         {
             "type": "host",
-            "key": "│{#green}│ {icon}  Machine   │{$4}│{#keys}│{$2}"
+            "key": "│{#green}│ {icon}  Machine   │ ",
+            "format": "lua:return _ff_host(...)"
         },
         {
             "type": "cpu",
-            "key": "│{#green}│ {icon}  CPU       │{$4}│{#keys}│{$2}",
-            "showPeCoreCount": true
+            "key": "│{#green}│ {icon}  CPU       │ ",
+            "showPeCoreCount": true,
+            "format": "lua:return _ff_cpu(...)"
         },
         {
             "type": "gpu",
-            "key": "│{#green}│ {icon}  GPU       │{$4}│{#keys}│{$2}"
+            "key": "│{#green}│ {icon}  GPU       │ ",
+            "format": "lua:return _ff_gpu(...)"
         },
         {
             "type": "memory",
-            "key": "│{#green}│ {icon}  RAM       │{$4}│{#keys}│{$2}",
-            "keyIcon": ""
+            "key": "│{#green}│ {icon}  RAM       │ ",
+            "keyIcon": "",
+            "format": "lua:return _ff_mem(...)"
         },
         {
             "type": "battery",
-            "key": "│{#green}│ {icon}  Battery   │{$4}│{#keys}│{$2}"
+            "key": "│{#green}│ {icon}  Battery   │ ",
+            "format": "lua:return _ff_battery(...)"
         },
         {
             "type": "sound",
-            "key": "│{#green}│ {icon}  Sound     │{$4}│{#keys}│{$2}"
+            "key": "│{#green}│ {icon}  Sound     │ ",
+            "format": "lua:return _ff_sound(...)"
         },
         {
             "type": "custom",
@@ -102,25 +114,28 @@
         // Desktop
         {
             "type": "custom",
-            "key": "│{#yellow}┌──────────────┬{$1}┐{#keys}│\u001b[37D",
-            "format": "{#bright_yellow} Desktop "
+            "key": "│{#yellow}┌──────────────┬───────────{#bright_yellow} Desktop \u001b[0m{#yellow}──────────────────────────┐{#keys}│",
+            "format": ""
         },
         {
             "type": "de",
-            "key": "│{#yellow}│ {icon}  Desktop   │{$4}│{#keys}│{$2}"
+            "key": "│{#yellow}│ {icon}  Desktop   │ ",
+            "format": "lua:return _ff_de(...)"
         },
         {
             "type": "lm",
-            "key": "│{#yellow}│ {icon}  Login     │{$4}│{#keys}│{$2}"
+            "key": "│{#yellow}│ {icon}  Login     │ ",
+            "format": "lua:return _ff_lm(...)"
         },
         {
             "type": "wm",
-            "key": "│{#yellow}│ {icon}  Session   │{$4}│{#keys}│{$2}"
+            "key": "│{#yellow}│ {icon}  Session   │ ",
+            "format": "lua:return _ff_wm(...)"
         },
         {
             "type": "display",
-            "key": "│{#yellow}│ {icon}  Display   │{$4}│{#keys}│{$2}",
-            "compactType": "original-with-refresh-rate"
+            "key": "│{#yellow}│ {icon}  Display   │ ",
+            "format": "lua:return _ff_display(...)"
         },
         {
             "type": "custom",
@@ -130,51 +145,57 @@
         // Terminal
         {
             "type": "custom",
-            "key": "│{#red}┌──────────────┬{$1}┐{#keys}│\u001b[37D",
-            "format": "{#bright_red} Terminal "
+            "key": "│{#red}┌──────────────┬───────────{#bright_red} Terminal \u001b[0m{#red}─────────────────────────┐{#keys}│",
+            "format": ""
         },
         {
             "type": "shell",
-            "key": "│{#red}│ {icon}  Shell     │{$4}│{#keys}│{$2}"
+            "key": "│{#red}│ {icon}  Shell     │ ",
+            "format": "lua:return _ff_shell(...)"
         },
         {
             "type": "terminal",
-            "key": "│{#red}│ {icon}  Terminal  │{$4}│{#keys}│{$2}"
+            "key": "│{#red}│ {icon}  Terminal  │ ",
+            "format": "lua:return _ff_terminal(...)"
         },
         {
             "type": "packages",
-            "key": "│{#red}│ {icon}  Packages  │{$4}│{#keys}│{$2}"
+            "key": "│{#red}│ {icon}  Packages  │ ",
+            "format": "lua:return _ff_packages(...)"
         },
         {
             "type": "custom",
             "key": "│{#red}└──────────────┴{$1}┘{#keys}│",
             "format": ""
         },
-        // Development
+        // Theme
         {
             "type": "custom",
-            "key": "│{#magenta}┌──────────────┬{$1}┐{#keys}│\u001b[37D",
-            "format": "{#bright_magenta} Theme "
+            "key": "│{#magenta}┌──────────────┬───────────{#bright_magenta} Theme \u001b[0m{#magenta}────────────────────────────┐{#keys}│",
+            "format": ""
         },
         {
             "type": "wmtheme",
-            "key": "│{#magenta}│ {icon}  Theme     │{$4}│{#keys}│{$2}"
+            "key": "│{#magenta}│ {icon}  Theme     │ ",
+            "format": "lua:local a=...;return _ff_p(a.result,'35')"
         },
         {
             "type": "icons",
-            "key": "│{#magenta}│ {icon}  Icons     │{$4}│{#keys}│{$2}",
-            "keyIcon": ""
+            "key": "│{#magenta}│ {icon}  Icons     │ ",
+            "keyIcon": "",
+            "format": "lua:return _ff_icons(...)"
         },
         {
             "type": "cursor",
-            "key": "│{#magenta}│ {icon}  Cursor    │{$4}│{#keys}│{$2}",
-            "keyIcon": ""
+            "key": "│{#magenta}│ {icon}  Cursor    │ ",
+            "keyIcon": "",
+            "format": "lua:return _ff_cursor(...)"
         },
         {
-            "type": "colors",
-            "key": "│{#magenta}│ {icon}  Colors    │{$4}│{#keys}│{$2}",
+            "type": "custom",
+            "key": "│{#magenta}│ {icon}  Colors    │ ",
             "keyIcon": "",
-            "symbol": "circle"
+            "format": "lua:return _ff_color_row(...)"
         },
         {
             "type": "custom",
