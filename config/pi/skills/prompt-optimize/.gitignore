@@ -1,0 +1,3 @@
+# 仅本技能开发/评估用，不随技能提交
+evals/
+scripts/test_*.py

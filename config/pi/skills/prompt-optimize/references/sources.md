@@ -1,0 +1,23 @@
+# 来源与 2026 规范参考
+
+- Agent Skills Specification: https://agentskills.io/specification
+- Agent Skills Best Practices: https://agentskills.io/skill-creation/best-practices.md
+- Agent Skills Evaluating Skills: https://agentskills.io/skill-creation/evaluating-skills.md
+- Agent Skills Optimizing Descriptions: https://agentskills.io/skill-creation/optimizing-descriptions.md
+- Anthropic skill-creator: https://github.com/anthropics/skills/blob/main/skills/skill-creator/SKILL.md
+- Anthropic, Prompting best practices: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+- Anthropic, Prompting Claude Opus 5: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5
+- Anthropic, Effective context engineering for AI agents: https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents
+- Anthropic, Demystifying evals for AI agents: https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents
+- Claude Code Skills: https://code.claude.com/docs/en/skills.md
+- Claude Code Memory: https://code.claude.com/docs/en/memory.md
+- Claude Code Best practices: https://code.claude.com/docs/en/best-practices.md
+- OpenAI Codex skill-creator: https://github.com/openai/codex/blob/main/codex-rs/skills/src/assets/samples/skill-creator/SKILL.md
+- OpenAI, Using GPT-6: https://developers.openai.com/api/docs/guides/latest-model
+- Matt Pocock, writing-for-agents: https://github.com/mattpocock/skills/blob/main/docs/productivity/writing-for-agents.md
+- Matt Pocock, writing-for-agents skill: https://github.com/mattpocock/skills/blob/main/skills/productivity/writing-for-agents/SKILL.md
+- Poteto pstack, no-prose: https://github.com/cursor/plugins/blob/main/pstack/skills/no-prose/SKILL.md
+- Poteto pstack, eval playbook: https://github.com/backnotprop/pstack/blob/main/skills/poteto-mode/playbooks/eval.md
+- obra, writing-skills: https://github.com/obra/superpowers/blob/main/skills/writing-skills/SKILL.md
+- Vercel, AGENTS.md vs skills evals: https://vercel.com/blog/agents-md-outperforms-skills-in-our-agent-evals
+- Hamel, evals FAQ: https://hamel.dev/blog/posts/evals-faq
