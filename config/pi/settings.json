@@ -35,9 +35,9 @@
   "quietStartup": "header",
   "fullscreenExitOutput": "resume-hint",
   "terminal": {
-    "clearOnShrink": true
+    "clearOnShrink": true,
+    "showTerminalProgress": true
   },
-  "enableInstallTelemetry": false,
   "steeringMode": "all",
   "compaction": {
     "enabled": true
