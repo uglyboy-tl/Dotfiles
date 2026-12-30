@@ -24,3 +24,6 @@ desktop/omakase/hooks/
 # Obsidian 知识库笔记软链（仅本机可见，绝对路径不跨机器）。
 docs/Debian
 docs/Dotfiles
+
+# 本地 AGENTS 行为回归 eval
+config/pi/AGENTS-evals/
