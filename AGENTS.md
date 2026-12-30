@@ -14,6 +14,8 @@
 
 只改本仓库，**不要**直接改 `~/.config/` 下的文件（那是 `./install` 生成的软链）；改完重跑 `./install` 由 dotbot 重新链接。
 
+用 `/commit` 提交并验证后，同时更新 NAS 上的 dotfiles 仓库；涉及安装或软链变更时在 NAS 执行 `./install rpi`。
+
 ## Dotbot 配置
 
 `conf.d/` 下按环境组合，`default` 始终运行，其余用参数追加：
